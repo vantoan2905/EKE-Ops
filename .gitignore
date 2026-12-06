@@ -28,3 +28,11 @@ htmlcov/
 
 # Generated mock data (reproduce with mock_data/generate.py)
 backend/mock_data/generated/
+
+# Independent project repositories
+/frontend/
+/backend/
+/ocr_core/
+/ocr_api_lib/
+/ocr_local_lib/
+/ocr_skd/

@@ -32,7 +32,37 @@
 └── docs/                 # Decisions and UI screenshots
 ```
 
+The frontend and backend are independent Git repositories and can be built and deployed separately. The `ocr_core`, `ocr_api_lib`, `ocr_local_lib`, and `ocr_skd` directories are also independent repositories; they currently contain only placeholder documentation. These repositories are independent, not Git submodules. After cloning the root repository, run `./repo.sh clone all` to clone them into the expected directories before using root Compose. The frontend and backend initial commits are snapshots; earlier history remains in the original repository. The repositories are configured with the following GitHub remotes:
+
+- `frontend`: https://github.com/vantoan2905/EKE-UI
+- `backend`: https://github.com/vantoan2905/EKE-Server
+- `ocr_core`: https://github.com/vantoan2905/EKE-Core
+- `ocr_local_lib`: https://github.com/vantoan2905/EKE-Lib-local
+- `ocr_skd`: https://github.com/vantoan2905/EKE-Skd
+- `ocr_api_lib`: https://github.com/vantoan2905/EKE-Lib-APIs
+
 Both projects can be built and deployed separately. See the [backend README](backend/README.md) and [frontend README](frontend/README.md) for their own environment files, build commands and deployment instructions. Cross-origin browser access is supported through the backend's `CORS_ALLOWED_ORIGINS` setting; alternatively, route `/api` through a same-origin frontend proxy.
+
+## Branch workflow
+
+Each project uses `master` for the stable branch and `dev` for integration and testing. Create feature branches from `dev`, merge completed work back into `dev` for testing, and merge tested changes from `dev` into `master`. GitHub uses `master` as the default branch. The older `main` branches are retained while consumers migrate.
+
+Both branches are published on GitHub. `./repo.sh clone` checks out `dev` for new local clones. Branch protection is configured separately on GitHub; avoid deleting `main` until consumers have migrated.
+
+## Manage project repositories
+
+Use `repo.sh` from the root to work with the six independent repositories. It does not include the root repository:
+
+```bash
+./repo.sh clone all
+./repo.sh status all
+./repo.sh fetch all
+./repo.sh update frontend
+./repo.sh push backend
+./repo.sh push all
+```
+
+`clone` leaves existing repositories untouched and clones missing repositories on `dev`. `update` uses `git pull --ff-only` on the current branch; it will not overwrite local work or merge divergent history. `push` pushes the current branch to `origin` and sets the upstream. It never commits changes or force-pushes. Configure GitHub authentication before fetching or pushing private repositories. Run `./repo.sh --help` for all project aliases. When `all` is selected, the script reports failures after trying every repository.
 
 ## View the UI demo
 
@@ -65,18 +95,19 @@ The **OCR workspace** in the top navigation provides side-by-side document previ
 
 ## Run the full stack with Docker Compose
 
-With Docker and the Compose plugin installed, run from the repository root:
+Each project has its own Compose file and `.env`. With Docker Compose installed, prepare both environment files and run the combined stack from the repository root:
 
 ```bash
-cp .env.example .env
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
 docker compose up --build -d
 ```
 
-Skip `cp` if you already have an `.env` file you want to keep. The file contains the host bind address and ports (`BIND_ADDRESS`, `API_PORT`, `FRONTEND_PORT`, `POSTGRES_PORT`), database names and credentials, the local and container database URLs, frontend proxy addresses, JWT secret and demo settings. `.env` is not committed; `.env.example` documents local defaults.
+Keep existing `.env` files rather than overwriting them. The root Compose file includes both project configurations. Run `docker compose up --build -d` inside `backend/` to start the API and PostgreSQL independently, or inside `frontend/` to start only the UI. Do not start the same services both from the root and from a project directory at the same time: the host ports are shared.
 
-`COMPOSE_DATABASE_URL` is for the API container, which reaches PostgreSQL through the Compose network. Keep it aligned with `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD`, and URL-encode credentials if needed. `VITE_API_BASE_URL` selects the browser API URL at frontend build time; `API_UPSTREAM` is the API service address used by Nginx in Compose. Independent backend and frontend processes read their own `.env` files. If ports or database credentials change, update the corresponding URLs and `DEMO_RESET_URL` too. Changing PostgreSQL credentials in `.env` does not change credentials already stored in an existing PostgreSQL volume.
+`backend/.env` contains PostgreSQL credentials, API settings and both local and container database URLs. `COMPOSE_DATABASE_URL` must match the database credentials and be reachable from the API container. `frontend/.env` contains the UI port, build-time API URL and Nginx upstream. Both projects use `EKE_NETWORK_NAME` to communicate over a shared Docker network. Configure matching values in both files; changing PostgreSQL credentials does not update credentials in an existing volume. The earlier root `.env`, if present during migration, is preserved locally as `.env.legacy`.
 
-Open the UI at [http://127.0.0.1:5173](http://127.0.0.1:5173) and the API documentation at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs). Compose starts PostgreSQL and applies migrations before starting the API. The development database is `eke_ops_dev`, with application tables in schema `eke_dev`. PostgreSQL is exposed on localhost port 5433 by default; set `POSTGRES_PORT` to change it. Data persists in the `postgres_data` volume. To stop the services, run `docker compose down`.
+Open the UI at [http://127.0.0.1:5173](http://127.0.0.1:5173) and the API documentation at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs). Compose starts PostgreSQL and applies migrations before starting the API. The development database is `eke_ops_dev`, with application tables in schema `eke_dev`. PostgreSQL is exposed on localhost port 5433 by default; set `POSTGRES_PORT` to change it. Data persists in the named `eke-ops_postgres_data` volume by default. To stop the services, run `docker compose down`.
 
 On the first start with an existing Compose volume, the initialization service copies the previous `eke_ops` database into `eke_ops_dev` before migrations rename its schema. The old database is kept as a snapshot and is not synchronized afterward. Stop clients that write to the old database during the transition. Existing `eke_ops_dev` databases are never replaced. For local API commands outside Compose, configure `backend/.env` to use `eke_ops_dev` on port 5433.
 
