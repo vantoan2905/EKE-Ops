@@ -2,14 +2,14 @@
 set -u
 
 base_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-projects=(frontend backend ocr_core ocr_local_lib ocr_skd ocr_api_lib mcp_server)
+projects=(frontend backend database ocr_core ocr_local_lib ocr_skd ocr_api_lib mcp_server)
 
 usage() {
   cat <<'HELP'
 Usage: ./repo.sh <clone|status|fetch|update|push> <project|all>
 
 Projects:
-  frontend (ui), backend (be), ocr_core (core),
+  frontend (ui), backend (be), database (db), ocr_core (core),
   ocr_local_lib (local), ocr_skd (sdk), ocr_api_lib (api-lib),
   mcp_server (mcp)
 
@@ -36,6 +36,7 @@ case "$2" in
   all) selected=("${projects[@]}") ;;
   frontend|ui|fe) selected=(frontend) ;;
   backend|be|server) selected=(backend) ;;
+  database|db) selected=(database) ;;
   ocr_core|core) selected=(ocr_core) ;;
   ocr_local_lib|local) selected=(ocr_local_lib) ;;
   ocr_skd|sdk|skd) selected=(ocr_skd) ;;

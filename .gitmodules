@@ -26,3 +26,7 @@
 	path = mcp_server
 	url = https://github.com/vantoan2905/EKE-MCP-Server.git
 	branch = dev
+[submodule "database"]
+	path = database
+	url = https://github.com/vantoan2905/EKE-DB.git
+	branch = feature/move-database-logic
