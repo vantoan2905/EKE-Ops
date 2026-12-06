@@ -1,5 +1,13 @@
 include:
+  - path: ./database/compose.yaml
+    env_file: ./database/.env
   - path: ./backend/compose.yaml
     env_file: ./backend/.env
   - path: ./frontend/compose.yaml
     env_file: ./frontend/.env
+services:
+  api:
+    networks: !override [eke-network, database-network]
+    depends_on:
+      db-init:
+        condition: service_completed_successfully

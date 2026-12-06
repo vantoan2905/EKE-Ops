@@ -12,6 +12,7 @@ EKE Ops is being split into separate projects. The frontend, backend, and OCR pr
 | --- | --- |
 | Frontend | [EKE-UI](https://github.com/vantoan2905/EKE-UI) |
 | Backend | [EKE-Server](https://github.com/vantoan2905/EKE-Server) |
+| Database | [EKE-DB](https://github.com/vantoan2905/EKE-DB) |
 | OCR core | [EKE-Core](https://github.com/vantoan2905/EKE-Core) |
 | Local OCR library | [EKE-Lib-local](https://github.com/vantoan2905/EKE-Lib-local) |
 | OCR SDK | [EKE-Skd](https://github.com/vantoan2905/EKE-Skd) |
@@ -30,12 +31,13 @@ Each project uses `master` as its stable branch and `dev` for integration and te
 
 ## Project repositories
 
-This repository coordinates seven Git submodules. Each submodule has its own source, history, branches, and GitHub repository. The root Compose file starts the frontend and backend together; each can also be run independently.
+This repository coordinates eight Git submodules. Each submodule has its own source, history, branches, and GitHub repository. The root Compose file starts the frontend and backend together; each can also be run independently.
 
 | Directory | Repository | Current status |
 | --- | --- | --- |
 | `frontend` | [EKE-UI](https://github.com/vantoan2905/EKE-UI) | React demo with authentication, work views, and OCR workspace |
-| `backend` | [EKE-Server](https://github.com/vantoan2905/EKE-Server) | FastAPI, demo authentication, PostgreSQL, and authorization |
+| `backend` | [EKE-Server](https://github.com/vantoan2905/EKE-Server) | FastAPI, demo authentication, and authorization |
+| `database` | [EKE-DB](https://github.com/vantoan2905/EKE-DB) | Independent PostgreSQL service and development initialization |
 | `ocr_core` | [EKE-Core](https://github.com/vantoan2905/EKE-Core) | Placeholder documentation |
 | `ocr_local_lib` | [EKE-Lib-local](https://github.com/vantoan2905/EKE-Lib-local) | Placeholder documentation |
 | `ocr_api_lib` | [EKE-Lib-APIs](https://github.com/vantoan2905/EKE-Lib-APIs) | Placeholder documentation |
@@ -65,7 +67,7 @@ Both branches are published on GitHub. `./repo.sh clone` checks out `dev` when i
 
 ## Manage project repositories
 
-Use `repo.sh` from the root to work with the seven submodule repositories. It does not include the root repository:
+Use `repo.sh` from the root to work with the eight submodule repositories. It does not include the root repository:
 
 ```bash
 ./repo.sh clone all
@@ -109,23 +111,24 @@ The **OCR workspace** in the top navigation provides side-by-side document previ
 
 ## Run the full stack with Docker Compose
 
-Each project has its own Compose file and `.env`. With Docker Compose installed, prepare both environment files and run the combined stack from the repository root:
+Each service has its own Compose file and `.env`. With Docker Compose 2.24.4 or newer installed, prepare the environment files and run the combined stack from the repository root:
 
 ```bash
+cp database/.env.example database/.env
 cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env
 docker compose up --build -d
 ```
 
-Keep existing `.env` files rather than overwriting them. The root Compose file includes both project configurations. Run `docker compose up --build -d` inside `backend/` to start the API and PostgreSQL independently, or inside `frontend/` to start only the UI. Do not start the same services both from the root and from a project directory at the same time: the host ports are shared.
+Keep existing `.env` files rather than overwriting them. The root Compose file includes EKE-DB, the API and the UI. For separate startup, run `docker compose up -d` in `database/`, wait for `db-init` to finish successfully, then start the backend and frontend. Stop a stack before starting the same services through another Compose project.
 
-`backend/.env` contains PostgreSQL credentials, API settings and both local and container database URLs. `COMPOSE_DATABASE_URL` must match the database credentials and be reachable from the API container. `frontend/.env` contains the UI port, build-time API URL and Nginx upstream. Both projects use `EKE_NETWORK_NAME` to communicate over a shared Docker network. Configure matching values in both files; changing PostgreSQL credentials does not update credentials in an existing volume. The earlier root `.env`, if present during migration, is preserved locally as `.env.legacy`.
+Set matching database credentials, database name and `DATABASE_NETWORK_NAME` in `database/.env` and `backend/.env`. `COMPOSE_DATABASE_URL` must be reachable from the API container. The API and frontend also use matching `EKE_NETWORK_NAME` values. Existing PostgreSQL volumes retain their original credentials.
 
-Open the UI at [http://127.0.0.1:5173](http://127.0.0.1:5173) and the API documentation at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs). Compose starts PostgreSQL and applies migrations before starting the API. The development database is `eke_ops_dev`, with application tables in schema `eke_dev`. PostgreSQL is exposed on localhost port 5433 by default; set `POSTGRES_PORT` to change it. Data persists in the named `eke-ops_postgres_data` volume by default. To stop the services, run `docker compose down`.
+The API documentation is at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) and the UI at [http://127.0.0.1:5173](http://127.0.0.1:5173). EKE-DB preserves the existing `eke-ops_postgres_data` volume and exposes PostgreSQL on localhost port 5433 by default. The backend applies its Alembic migrations after database initialization.
 
-On the first start with an existing Compose volume, the initialization service copies the previous `eke_ops` database into `eke_ops_dev` before migrations rename its schema. The old database is kept as a snapshot and is not synchronized afterward. Stop clients that write to the old database during the transition. Existing `eke_ops_dev` databases are never replaced. For local API commands outside Compose, configure `backend/.env` to use `eke_ops_dev` on port 5433.
+When the target database does not exist, the initialization service copies the legacy `eke_ops` database if available. Stop writers during the copy; the legacy database is retained and not synchronized. Back up important data before migration. See [EKE-DB](database/README.md) for details.
 
-The UI uses the API for authentication. To load the document fixtures for the API, run:
+To seed the development database:
 
 ```bash
 docker compose exec -T api python mock_data/seed.py | docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U eke_ops -d eke_ops_dev
