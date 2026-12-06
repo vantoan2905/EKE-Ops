@@ -54,7 +54,15 @@ run_project() {
     fi
     if ! git -C "$base_dir" submodule update --init -- "$project"; then return 1; fi
     if [[ $(git -C "$dir" rev-parse HEAD) == $(git -C "$dir" rev-parse origin/dev 2>/dev/null) ]]; then
-      git -C "$dir" switch --track -c dev origin/dev
+      if git -C "$dir" show-ref --verify --quiet refs/heads/dev; then
+        if [[ $(git -C "$dir" rev-parse refs/heads/dev) == $(git -C "$dir" rev-parse HEAD) ]]; then
+          git -C "$dir" switch dev
+        else
+          printf 'Local dev differs from the recorded commit; leaving the submodule detached.\n'
+        fi
+      else
+        git -C "$dir" switch --track -c dev origin/dev
+      fi
     else
       printf 'The recorded commit differs from origin/dev; leaving the submodule at the recorded commit.\n'
     fi
