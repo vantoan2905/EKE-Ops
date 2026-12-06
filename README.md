@@ -6,7 +6,7 @@
 
 ## Project repositories
 
-EKE Ops is being split into separate projects. The frontend, backend, and OCR projects are linked as submodules. The MCP server repository is initialized; its submodule is being integrated on the [feature branch](https://github.com/vantoan2905/EKE-Ops/tree/feature/project-submodule-links).
+EKE Ops is being split into separate projects. The frontend, backend, OCR, and MCP server projects are linked as submodules.
 
 | Project | Repository |
 | --- | --- |
