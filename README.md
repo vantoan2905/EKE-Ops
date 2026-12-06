@@ -12,7 +12,7 @@ EKE Ops is being split into separate projects. The frontend, backend, and OCR pr
 | --- | --- |
 | Frontend | [EKE-UI](https://github.com/vantoan2905/EKE-UI) |
 | Backend | [EKE-Server](https://github.com/vantoan2905/EKE-Server) |
-| Database | [EKE-DB](https://github.com/vantoan2905/EKE-DB) |
+| Database | [EKE-Infra](https://github.com/vantoan2905/EKE-DB) |
 | OCR core | [EKE-Core](https://github.com/vantoan2905/EKE-Core) |
 | Local OCR library | [EKE-Lib-local](https://github.com/vantoan2905/EKE-Lib-local) |
 | OCR SDK | [EKE-Skd](https://github.com/vantoan2905/EKE-Skd) |
@@ -37,7 +37,7 @@ This repository coordinates eight Git submodules. Each submodule has its own sou
 | --- | --- | --- |
 | `frontend` | [EKE-UI](https://github.com/vantoan2905/EKE-UI) | React demo with authentication, work views, and OCR workspace |
 | `backend` | [EKE-Server](https://github.com/vantoan2905/EKE-Server) | FastAPI, demo authentication, and authorization |
-| `database` | [EKE-DB](https://github.com/vantoan2905/EKE-DB) | Independent PostgreSQL service and development initialization |
+| `database` | [EKE-Infra](https://github.com/vantoan2905/EKE-DB) | Independent PostgreSQL service and development initialization |
 | `ocr_core` | [EKE-Core](https://github.com/vantoan2905/EKE-Core) | Placeholder documentation |
 | `ocr_local_lib` | [EKE-Lib-local](https://github.com/vantoan2905/EKE-Lib-local) | Placeholder documentation |
 | `ocr_api_lib` | [EKE-Lib-APIs](https://github.com/vantoan2905/EKE-Lib-APIs) | Placeholder documentation |
@@ -120,13 +120,13 @@ cp frontend/.env.example frontend/.env
 docker compose up --build -d
 ```
 
-Keep existing `.env` files rather than overwriting them. The root Compose file includes EKE-DB, the API and the UI. For separate startup, run `docker compose up -d` in `database/`, wait for `migrate` to finish successfully, then start the backend and frontend. Stop a stack before starting the same services through another Compose project.
+Keep existing `.env` files rather than overwriting them. The root Compose file includes EKE-Infra, the API and the UI. For separate startup, run `docker compose up -d` in `database/`, wait for `migrate` to finish successfully, then start the backend and frontend. Stop a stack before starting the same services through another Compose project.
 
 Set matching database credentials, database name and `DATABASE_NETWORK_NAME` in `database/.env` and `backend/.env`; `DATABASE_MIGRATION_URL` must match the database credentials. `COMPOSE_DATABASE_URL` must be reachable from the API container. The API and frontend also use matching `EKE_NETWORK_NAME` values. Existing PostgreSQL volumes retain their original credentials.
 
-The API documentation is at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) and the UI at [http://127.0.0.1:5173](http://127.0.0.1:5173). EKE-DB preserves the existing `eke-ops_postgres_data` volume and exposes PostgreSQL on localhost port 5433 by default. EKE-DB applies its Alembic migrations after database initialization.
+The API documentation is at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) and the UI at [http://127.0.0.1:5173](http://127.0.0.1:5173). EKE-Infra preserves the existing `eke-ops_postgres_data` volume and exposes PostgreSQL on localhost port 5433 by default. EKE-Infra applies its Alembic migrations after database initialization.
 
-When the target database does not exist, the initialization service copies the legacy `eke_ops` database if available. Stop writers during the copy; the legacy database is retained and not synchronized. Back up important data before migration. See [EKE-DB](database/README.md) for details.
+When the target database does not exist, the initialization service copies the legacy `eke_ops` database if available. Stop writers during the copy; the legacy database is retained and not synchronized. Back up important data before migration. See [EKE-Infra](database/README.md) for details.
 
 To seed the development database:
 
