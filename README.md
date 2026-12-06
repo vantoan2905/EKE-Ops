@@ -27,12 +27,13 @@
 ├── frontend/             # Independent React UI and Docker image
 │   ├── src/
 │   └── .env.example      # Frontend settings
+├── mcp_server/           # Independent MCP server repository
 ├── compose.yaml          # Optional local orchestration
 ├── architecture.md       # Architecture and system flows
 └── docs/                 # Decisions and UI screenshots
 ```
 
-The frontend and backend are independent Git repositories and can be built and deployed separately. The `ocr_core`, `ocr_api_lib`, `ocr_local_lib`, and `ocr_skd` directories are also separate repositories; they currently contain only placeholder documentation. The root repository links to them as Git submodules, so their folder entries open the corresponding repositories on GitHub. After cloning the root repository, run `git submodule update --init --recursive` or `./repo.sh clone all` to populate them before using root Compose. The frontend and backend initial commits are snapshots; earlier history remains in the original repository. The repositories are configured with the following GitHub remotes:
+The frontend and backend are independent Git repositories and can be built and deployed separately. The `ocr_core`, `ocr_api_lib`, `ocr_local_lib`, `ocr_skd`, and `mcp_server` directories are also separate repositories; they currently contain only placeholder documentation. The root repository links to them as Git submodules, so their folder entries open the corresponding repositories on GitHub. After cloning the root repository, run `git submodule update --init --recursive` or `./repo.sh clone all` to populate them before using root Compose. The frontend and backend initial commits are snapshots; earlier history remains in the original repository. The repositories are configured with the following GitHub remotes:
 
 - `frontend`: https://github.com/vantoan2905/EKE-UI
 - `backend`: https://github.com/vantoan2905/EKE-Server
@@ -40,6 +41,7 @@ The frontend and backend are independent Git repositories and can be built and d
 - `ocr_local_lib`: https://github.com/vantoan2905/EKE-Lib-local
 - `ocr_skd`: https://github.com/vantoan2905/EKE-Skd
 - `ocr_api_lib`: https://github.com/vantoan2905/EKE-Lib-APIs
+- `mcp_server`: https://github.com/vantoan2905/EKE-MCP-Server
 
 Both projects can be built and deployed separately. See the [backend README](backend/README.md) and [frontend README](frontend/README.md) for their own environment files, build commands and deployment instructions. Cross-origin browser access is supported through the backend's `CORS_ALLOWED_ORIGINS` setting; alternatively, route `/api` through a same-origin frontend proxy.
 
@@ -51,7 +53,7 @@ Both branches are published on GitHub. `./repo.sh clone` checks out `dev` when i
 
 ## Manage project repositories
 
-Use `repo.sh` from the root to work with the six submodule repositories. It does not include the root repository:
+Use `repo.sh` from the root to work with the seven submodule repositories. It does not include the root repository:
 
 ```bash
 ./repo.sh clone all

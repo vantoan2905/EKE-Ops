@@ -2,7 +2,7 @@
 set -u
 
 base_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-projects=(frontend backend ocr_core ocr_local_lib ocr_skd ocr_api_lib)
+projects=(frontend backend ocr_core ocr_local_lib ocr_skd ocr_api_lib mcp_server)
 
 usage() {
   cat <<'HELP'
@@ -10,7 +10,8 @@ Usage: ./repo.sh <clone|status|fetch|update|push> <project|all>
 
 Projects:
   frontend (ui), backend (be), ocr_core (core),
-  ocr_local_lib (local), ocr_skd (sdk), ocr_api_lib (api-lib)
+  ocr_local_lib (local), ocr_skd (sdk), ocr_api_lib (api-lib),
+  mcp_server (mcp)
 
 Commands:
   clone   Initialize a missing submodule at the commit recorded by the root.
@@ -39,6 +40,7 @@ case "$2" in
   ocr_local_lib|local) selected=(ocr_local_lib) ;;
   ocr_skd|sdk|skd) selected=(ocr_skd) ;;
   ocr_api_lib|api-lib) selected=(ocr_api_lib) ;;
+  mcp_server|mcp) selected=(mcp_server) ;;
   *) printf 'Unknown project: %s\n' "$2" >&2; usage >&2; exit 2 ;;
 esac
 
