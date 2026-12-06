@@ -32,7 +32,7 @@
 └── docs/                 # Decisions and UI screenshots
 ```
 
-The frontend and backend are independent Git repositories and can be built and deployed separately. The `ocr_core`, `ocr_api_lib`, `ocr_local_lib`, and `ocr_skd` directories are also independent repositories; they currently contain only placeholder documentation. These repositories are independent, not Git submodules. After cloning the root repository, run `./repo.sh clone all` to clone them into the expected directories before using root Compose. The frontend and backend initial commits are snapshots; earlier history remains in the original repository. The repositories are configured with the following GitHub remotes:
+The frontend and backend are independent Git repositories and can be built and deployed separately. The `ocr_core`, `ocr_api_lib`, `ocr_local_lib`, and `ocr_skd` directories are also separate repositories; they currently contain only placeholder documentation. The root repository links to them as Git submodules, so their folder entries open the corresponding repositories on GitHub. After cloning the root repository, run `git submodule update --init --recursive` or `./repo.sh clone all` to populate them before using root Compose. The frontend and backend initial commits are snapshots; earlier history remains in the original repository. The repositories are configured with the following GitHub remotes:
 
 - `frontend`: https://github.com/vantoan2905/EKE-UI
 - `backend`: https://github.com/vantoan2905/EKE-Server
@@ -47,11 +47,11 @@ Both projects can be built and deployed separately. See the [backend README](bac
 
 Each project uses `master` for the stable branch and `dev` for integration and testing. Create feature branches from `dev`, merge completed work back into `dev` for testing, and merge tested changes from `dev` into `master`. GitHub uses `master` as the default branch. The older `main` branches are retained while consumers migrate.
 
-Both branches are published on GitHub. `./repo.sh clone` checks out `dev` for new local clones. Branch protection is configured separately on GitHub; avoid deleting `main` until consumers have migrated.
+Both branches are published on GitHub. `./repo.sh clone` checks out `dev` when it matches the commit recorded by the root; otherwise it leaves the submodule at the recorded commit. Branch protection is configured separately on GitHub; avoid deleting `main` until consumers have migrated.
 
 ## Manage project repositories
 
-Use `repo.sh` from the root to work with the six independent repositories. It does not include the root repository:
+Use `repo.sh` from the root to work with the six submodule repositories. It does not include the root repository:
 
 ```bash
 ./repo.sh clone all
@@ -62,7 +62,7 @@ Use `repo.sh` from the root to work with the six independent repositories. It do
 ./repo.sh push all
 ```
 
-`clone` leaves existing repositories untouched and clones missing repositories on `dev`. `update` uses `git pull --ff-only` on the current branch; it will not overwrite local work or merge divergent history. `push` pushes the current branch to `origin` and sets the upstream. It never commits changes or force-pushes. Configure GitHub authentication before fetching or pushing private repositories. Run `./repo.sh --help` for all project aliases. When `all` is selected, the script reports failures after trying every repository.
+`clone` leaves existing repositories untouched and initializes missing submodules at the commits recorded by the root. If that commit matches `origin/dev`, it also checks out `dev`. Standard `git submodule update --init --recursive` checks out the recorded commits in detached HEAD state; switch to `dev` inside a submodule to develop. `update` uses `git pull --ff-only` on the current branch; it will not overwrite local work or merge divergent history. `push` pushes the current branch to `origin` and sets the upstream. It never commits changes or force-pushes. After updating a submodule, commit its changed pointer in the root repository to share that version. Configure GitHub authentication before fetching or pushing private repositories. Run `./repo.sh --help` for all project aliases. When `all` is selected, the script reports failures after trying every repository.
 
 ## View the UI demo
 
