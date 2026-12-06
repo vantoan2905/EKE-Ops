@@ -1,4 +1,6 @@
-from eke_ops.modules.identity.policy import Principal, authorize
+import pytest
+
+from eke_ops.modules.identity.policy import (AuthorizationDenied, Principal, authorize, check_authorization)
 
 
 def principal(user: str, organization: str, departments: set[str]) -> Principal:
@@ -22,15 +24,33 @@ def test_atlas_department_and_tenant_isolation() -> None:
 
     engineering_doc = resource("org-northstar", ["engineering"])
     finance_doc = resource("org-northstar", ["finance"], "confidential")
-    assert authorize(engineer, "document:read", engineering_doc)[0]
-    assert not authorize(engineer, "document:read", finance_doc)[0]
-    assert authorize(finance, "document:read", finance_doc)[0]
-    assert not authorize(other, "document:read", engineering_doc)[0]
+    assert check_authorization(engineer, "document:read", engineering_doc)[0]
+    assert not check_authorization(engineer, "document:read", finance_doc)[0]
+    assert check_authorization(finance, "document:read", finance_doc)[0]
+    assert not check_authorization(other, "document:read", engineering_doc)[0]
 
 
 def test_workspace_role_and_unknown_classification_fail_closed() -> None:
     engineer = principal("user-eng", "org-northstar", {"engineering"})
     doc = resource("org-northstar", ["engineering"])
-    assert not authorize(engineer, "document:write", doc)[0]
-    assert not authorize(engineer, "document:read", {**doc, "workspace_organization_id": "org-harbor"})[0]
-    assert not authorize(engineer, "document:read", {**doc, "classification": "secret"})[0]
+    assert not check_authorization(engineer, "document:write", doc)[0]
+    assert not check_authorization(engineer, "document:read", {**doc, "workspace_organization_id": "org-harbor"})[0]
+    assert not check_authorization(engineer, "document:read", {**doc, "classification": "secret"})[0]
+
+
+def test_decorator_blocks_operation_before_it_runs_and_preserves_reason() -> None:
+    engineer = principal("user-eng", "org-northstar", {"engineering"})
+    calls = []
+
+    @authorize("document:read")
+    def read_document(user, document):
+        calls.append(document)
+        return "content"
+
+    allowed_doc = resource("org-northstar", ["engineering"])
+    denied_doc = resource("org-northstar", ["finance"])
+    assert read_document(engineer, allowed_doc) == "content"
+    with pytest.raises(AuthorizationDenied) as error:
+        read_document(engineer, denied_doc)
+    assert error.value.reason == "department_denied"
+    assert calls == [allowed_doc]

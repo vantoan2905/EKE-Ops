@@ -11,7 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from eke_ops.infrastructure.db.session import engine
 from eke_ops.infrastructure.auth.demo import get_demo_principal
 from eke_ops.modules.identity.audit import record_decision
-from eke_ops.modules.identity.policy import Principal, authorize
+from eke_ops.modules.identity.policy import AuthorizationDenied, Principal, authorize
 
 class HealthResponse(BaseModel):
     status: str
@@ -35,7 +35,6 @@ def swagger_home() -> RedirectResponse:
     """Open the interactive API documentation from the root URL."""
     return RedirectResponse(url="/docs")
 
-
 @app.get(
     "/health",
     tags=["System"],
@@ -56,16 +55,35 @@ def health() -> HealthResponse:
 PrincipalDep = Annotated[Principal, Depends(get_demo_principal)]
 
 
+@authorize("document:read")
+def document_summary(principal: Principal, document: dict) -> dict:
+    return {key: document[key] for key in ("id", "title", "version", "classification")}
+
+
+@authorize("document:read")
+def document_chunks(principal: Principal, document: dict, connection) -> list[dict]:
+    return [dict(chunk) for chunk in connection.execute(
+        text("SELECT id, text FROM eke_demo.document_chunks WHERE document_id = :document_id ORDER BY id"),
+        {"document_id": document["id"]},
+    ).mappings().all()]
+
+
+@authorize("document:read")
+def require_document_listing(principal: Principal, resource: dict) -> None:
+    pass
+
+
 @app.get("/documents", tags=["Documents"], summary="List documents accessible to the demo user")
 def list_documents(principal: PrincipalDep) -> list[dict]:
-    permitted, reason = authorize(principal, "document:read", {
-        "organization_id": principal.organization_id,
-        "workspace_organization_id": principal.organization_id,
-        "classification": "internal",
-    })
-    if not permitted:
-        record_decision(principal, "document:read", "document_list", None, False, reason)
-        raise HTTPException(status_code=403, detail="document listing denied")
+    try:
+        require_document_listing(principal, {
+            "organization_id": principal.organization_id,
+            "workspace_organization_id": principal.organization_id,
+            "classification": "internal",
+        })
+    except AuthorizationDenied as exc:
+        record_decision(principal, "document:read", "document_list", None, False, exc.reason)
+        raise HTTPException(status_code=403, detail="document listing denied") from exc
     with engine.connect() as connection:
         documents = connection.execute(
             text("""
@@ -78,11 +96,12 @@ def list_documents(principal: PrincipalDep) -> list[dict]:
             """),
             {"organization_id": principal.organization_id},
         ).mappings().all()
-    visible = [
-        {"id": doc["id"], "title": doc["title"], "version": doc["version"],
-         "classification": doc["classification"]}
-        for doc in documents if authorize(principal, "document:read", doc)[0]
-    ]
+    visible = []
+    for doc in documents:
+        try:
+            visible.append(document_summary(principal, doc))
+        except AuthorizationDenied:
+            continue
     record_decision(principal, "document:read", "document_list", None, True, "filtered")
     return visible
 
@@ -102,16 +121,13 @@ def read_document(document_id: str, principal: PrincipalDep) -> dict:
         ).mappings().first()
         if document is None:
             raise HTTPException(status_code=404, detail="document not found")
-        allowed, reason = authorize(principal, "document:read", document)
-        if allowed:
-            chunks = connection.execute(
-                text("SELECT id, text FROM eke_demo.document_chunks WHERE document_id = :document_id ORDER BY id"),
-                {"document_id": document_id},
-            ).mappings().all()
-    record_decision(principal, "document:read", "document", document_id, allowed, reason)
-    if not allowed:
-        raise HTTPException(status_code=404, detail="document not found")
+        try:
+            chunks = document_chunks(principal, document, connection)
+        except AuthorizationDenied as exc:
+            record_decision(principal, "document:read", "document", document_id, False, exc.reason)
+            raise HTTPException(status_code=404, detail="document not found") from exc
+    record_decision(principal, "document:read", "document", document_id, True, "allowed")
     return {
         "id": document["id"], "title": document["title"], "version": document["version"],
-        "classification": document["classification"], "chunks": [dict(chunk) for chunk in chunks],
+        "classification": document["classification"], "chunks": chunks,
     }

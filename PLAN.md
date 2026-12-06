@@ -30,7 +30,7 @@ This plan builds on [README.md](README.md), [architecture.md](architecture.md), 
 **Build**
 
 1. Define a request principal with user ID, organization ID, roles, departments, and projects. In local development, use an explicit test identity mechanism; before deployment, validate OIDC tokens and map claims to server-owned membership records.
-2. Implement `authorize(principal, action, resource)` in `modules/identity/`. Define role permissions for document reads, ingestion, evaluation, experiment runs, and trace access.
+2. Use `@authorize(action)` on protected operations in `modules/identity/`, backed by `check_authorization(principal, action, resource)`. Define role permissions for document reads, ingestion, evaluation, experiment runs, and trace access.
 3. Enforce tenant, workspace, project, department, and classification rules on document and chunk reads. Write allow and deny audit events.
 4. Add database constraints or service checks that prevent a document, workspace, owner, case, or experiment from referring across organizations.
 5. Review the demo `authorized_chunks` view: it checks tenant, project, and department, but it does not enforce classification or role permissions. The application policy must cover those before the view is used as a retrieval source.
