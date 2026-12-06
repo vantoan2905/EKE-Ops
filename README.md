@@ -67,7 +67,7 @@ npm run dev
 
 Open [http://127.0.0.1:5173](http://127.0.0.1:5173), or the address printed by Vite. Register a demo account with an email, then choose a display name and role. You can explore the chat, role-based sample dashboard, and work management views, including sample approval requests.
 
-The UI runs without the API or database. It uses fictional data and prepared chat responses; document management is a placeholder. The UI's demo account and workspace data are stored in the browser, and its passwords are not verified or saved. The separate login API below is not yet connected to the UI. See the [frontend README](frontend/README.md) for details and test commands.
+The UI uses the backend for registration, login, session validation and logout. Start the API separately when running Vite; its development proxy forwards `/api` to `http://127.0.0.1:8000`. Accounts created by the earlier browser-only demo must be registered again. Chat, dashboards and work management still use fictional browser-local data; document management is a placeholder. See the [frontend README](frontend/README.md) for details and test commands.
 
 ## Run the full stack with Docker Compose
 
@@ -77,13 +77,17 @@ With Docker and the Compose plugin installed, run from the repository root:
 docker compose up --build -d
 ```
 
-Open the UI at [http://127.0.0.1:5173](http://127.0.0.1:5173) and the API documentation at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs). Compose starts PostgreSQL and applies migrations before starting the API. PostgreSQL is exposed on localhost port 5433 by default; set `POSTGRES_PORT` to change it. Data persists in the `postgres_data` volume. To stop the services, run `docker compose down`.
+Open the UI at [http://127.0.0.1:5173](http://127.0.0.1:5173) and the API documentation at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs). Compose starts PostgreSQL and applies migrations before starting the API. The development database is `eke_ops_dev`, with application tables in schema `eke_dev`. PostgreSQL is exposed on localhost port 5433 by default; set `POSTGRES_PORT` to change it. Data persists in the `postgres_data` volume. To stop the services, run `docker compose down`.
 
-The UI is still a standalone demo, even when started alongside the API. To load the document fixtures for the API, run:
+On the first start with an existing Compose volume, the initialization service copies the previous `eke_ops` database into `eke_ops_dev` before migrations rename its schema. The old database is kept as a snapshot and is not synchronized afterward. Stop clients that write to the old database during the transition. Existing `eke_ops_dev` databases are never replaced. For local API commands outside Compose, update an existing `.env` to use `eke_ops_dev` on port 5433.
+
+The UI uses the API for authentication. To load the document fixtures for the API, run:
 
 ```bash
-docker compose exec -T api python mock_data/seed.py | docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U eke_ops -d eke_ops
+docker compose exec -T api python mock_data/seed.py | docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U eke_ops -d eke_ops_dev
 ```
+
+Login accounts are stored in `eke_dev.accounts`, and their sessions are stored in `eke_dev.account_sessions`. The `accounts.user_id` column links an account to a row in `eke_dev.users`, which contains the organization, role, departments and projects used by document authorization.
 
 ## Demo login API
 
@@ -101,6 +105,12 @@ def example():
 ```
 
 Registration, login and health are public; Swagger is available at `/docs`. Set `JWT_SECRET_KEY` to at least 32 bytes and keep it private. Compose provides a local demo default; replace it outside local development. This demo has no email verification or production identity provider. Compose enables demo authentication; outside Compose set `ENABLE_DEMO_AUTH=true` explicitly. Do not use real credentials.
+
+### Demo password reset
+
+The **Forgot password?** page requests a reset link from the API. With the account registered, find the local-only link in `docker compose logs api`, then open it in the browser and choose a new password. The link expires after 15 minutes, can be used once, and invalidates existing login sessions after the password changes. The same response is shown whether or not the email is registered.
+
+Compose enables this demo feature with `ENABLE_DEMO_PASSWORD_RESET=true`; it is disabled by default outside Compose. `DEMO_RESET_URL` controls the browser URL in the link. The link is a credential and appears in the API logs: use this mechanism only with local demo accounts and do not expose the logs. No email is sent.
 
 ## Run the Phase 0 API locally
 
@@ -128,17 +138,17 @@ Open `http://127.0.0.1:8000/` or `/docs` for the interactive Swagger UI. The Ope
 Register an account and load the demo fixture. An operator must link the account to an existing demo user in the database; self-registration cannot choose a document identity. For example, in a local database:
 
 ```sql
-UPDATE eke_demo.demo_accounts SET demo_user_id = 'user-fin' WHERE email = 'demo@example.com';
+UPDATE eke_dev.accounts SET user_id = 'user-fin' WHERE email = 'demo@example.com';
 ```
 
-Log in with that account and supply its JWT as `Authorization: Bearer <token>` when calling `/documents`. The server resolves the linked user and applies document policy; an account without a linked identity receives 403. Each document read decision is saved in `eke_demo.audit_events`. The old `X-Demo-User` header is ignored. Production OIDC authentication is not implemented.
+Log in with that account and supply its JWT as `Authorization: Bearer <token>` when calling `/documents`. The server resolves the linked user and applies document policy; an account without a linked identity receives 403. Each document read decision is saved in `eke_dev.audit_events`. The old `X-Demo-User` header is ignored. Production OIDC authentication is not implemented.
 
 `DATABASE_URL` uses SQLAlchemy's `postgresql+psycopg://` form. To load the synthetic demo fixture into the migrated database, use a libpq URL for `psql`:
 
 ```bash
-export PSQL_DATABASE_URL=postgresql://eke_ops:eke_ops@localhost:5433/eke_ops
+export PSQL_DATABASE_URL=postgresql://eke_ops:eke_ops@localhost:5433/eke_ops_dev
 uv run python mock_data/seed.py | psql -X -v ON_ERROR_STOP=1 "$PSQL_DATABASE_URL"
-psql -X "$PSQL_DATABASE_URL" -c 'SELECT count(*) FROM eke_demo.document_chunks;'
+psql -X "$PSQL_DATABASE_URL" -c 'SELECT count(*) FROM eke_dev.document_chunks;'
 ```
 
 The migration creates the same initial demo tables as `mock_data/schema.sql`. Use `uv run alembic upgrade head` for application setup; `mock_data/schema.sql` remains a standalone fixture helper. Configuration is read from environment variables or `.env`. The implementation plan is in [PLAN.md](PLAN.md).
@@ -164,11 +174,11 @@ uv run alembic upgrade head
 uv run python mock_data/seed.py | psql -X -v ON_ERROR_STOP=1 "$PSQL_DATABASE_URL"
 ```
 
-The tables live in the `eke_demo` schema. For example, inspect which chunks the Engineering user can read in the demo:
+The tables live in the `eke_dev` schema. For example, inspect which chunks the Engineering user can read in the demo:
 
 ```sql
 SELECT chunk_id, text
-FROM eke_demo.authorized_chunks
+FROM eke_dev.authorized_chunks
 WHERE user_id = 'user-eng';
 ```
 
