@@ -6,7 +6,7 @@
 
 ## Project repositories
 
-EKE Ops is being split into separate projects. The current `master` branch retains the original repository layout; the [dev branch](https://github.com/vantoan2905/EKE-Ops/tree/dev) contains the new submodule setup and combined Docker configuration.
+EKE Ops is being split into separate projects. The frontend, backend, and OCR projects are linked as submodules. The MCP server repository is initialized; its submodule is being integrated on the [feature branch](https://github.com/vantoan2905/EKE-Ops/tree/feature/project-submodule-links).
 
 | Project | Repository |
 | --- | --- |
@@ -16,8 +16,9 @@ EKE Ops is being split into separate projects. The current `master` branch retai
 | Local OCR library | [EKE-Lib-local](https://github.com/vantoan2905/EKE-Lib-local) |
 | OCR SDK | [EKE-Skd](https://github.com/vantoan2905/EKE-Skd) |
 | OCR API library | [EKE-Lib-APIs](https://github.com/vantoan2905/EKE-Lib-APIs) |
+| MCP server | [EKE-MCP-Server](https://github.com/vantoan2905/EKE-MCP-Server) |
 
-Each project uses `master` as its stable branch and `dev` for integration and testing. The OCR repositories currently contain placeholder documentation.
+Each project uses `master` as its stable branch and `dev` for integration and testing. The OCR and MCP repositories currently contain placeholder documentation.
 
 ## What the project aims to do
 
