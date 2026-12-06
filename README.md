@@ -2,7 +2,7 @@
 
 **Enterprise Knowledge EvalOps** is a planned platform for building, securing, and evaluating AI assistants over enterprise documents. The goal is to compare retrieval and agent approaches while enforcing access rules wherever knowledge is read or exposed.
 
-> **Project status:** Phase 1 in progress. The API now supports demo-only identity and permission-aware document reads with audit records. Production authentication, retrieval, evaluation, and the dashboard are still planned.
+> **Project status:** Phase 1 in progress. The API supports demo-only identity and permission-aware document reads with audit records. A standalone UI demo is available; production authentication, retrieval, evaluation, and a backend-connected dashboard are still planned.
 
 ## What the project aims to do
 
@@ -18,7 +18,7 @@
 .
 ├── architecture.md       # Architecture and system flows
 ├── docs/adr/             # Architecture decision records
-├── frontend/             # Future Next.js dashboard
+├── frontend/             # Standalone React UI demo
 ├── src/eke_ops/
 │   ├── api/              # HTTP API boundary
 │   ├── core/             # Shared settings and cross-cutting types
@@ -42,6 +42,32 @@ uv run eke-ops
 ```
 
 The placeholder CLI still prints `Hello from eke-ops!`. The API provides `GET /health`, `GET /documents`, and `GET /documents/{document_id}`.
+
+## View the UI demo
+
+**Sign in**
+
+![Demo sign-in screen](docs/images/ui-login.png)
+
+**Knowledge assistant**
+
+![Demo knowledge assistant](docs/images/ui-chat.png)
+
+**Manager dashboard**
+
+![Demo manager dashboard with sample data](docs/images/ui-dashboard.png)
+
+The frontend is a standalone React demo. To run it locally, install Node.js 20.19+ or 22.12+ and npm, then run:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open [http://127.0.0.1:5173](http://127.0.0.1:5173), or the address printed by Vite. Register a demo account with an email, then choose a display name and role. You can explore the chat, role-based sample dashboard, and work management views, including sample approval requests.
+
+The UI runs without the API or database. It uses fictional data and prepared chat responses; document management is a placeholder. Demo account and workspace data are stored in the browser, and passwords are not verified or saved. Do not use real credentials or sensitive data. See the [frontend README](frontend/README.md) for details and test commands.
 
 ## Run the Phase 0 API locally
 
