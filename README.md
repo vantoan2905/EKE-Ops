@@ -61,6 +61,8 @@ Open [http://127.0.0.1:5173](http://127.0.0.1:5173), or the address printed by V
 
 The UI uses the backend for registration, login, session validation and logout. Start the API separately when running Vite; its development proxy forwards `/api` to `VITE_API_PROXY_TARGET` in `frontend/.env`. Accounts created by the earlier browser-only demo must be registered again. Chat, dashboards and work management still use fictional browser-local data; document management is a placeholder. See the [frontend README](frontend/README.md) for details and test commands.
 
+The **OCR workspace** in the top navigation provides side-by-side document preview and editable Markdown. It accepts local PDF, PNG, JPEG and WebP files up to 25 MB; you can copy or export text entered in the editor. Files remain in the browser. OCR extraction is not connected yet.
+
 ## Run the full stack with Docker Compose
 
 With Docker and the Compose plugin installed, run from the repository root:

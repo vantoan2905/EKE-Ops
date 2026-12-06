@@ -52,3 +52,7 @@ Choose **Forgot password?** on the sign-in screen and enter the account email. I
 ## Demo work and approvals
 
 Choose **Work management** in the navigation to create, update or delete tasks, review sample approval requests and inspect generated notifications. Data is stored in `localStorage`, shared within the browser and not synchronized with the backend. These are demo workflows, not real authorization, notification or approval services.
+
+## OCR workspace
+
+Choose **OCR workspace** in the top navigation to preview a local PDF or image beside an editable Markdown result. PDF, PNG, JPEG and WebP files up to 25 MB are supported. Text entered in the editor can be copied or exported as Markdown. The file stays in the browser; an OCR service is not connected yet.
