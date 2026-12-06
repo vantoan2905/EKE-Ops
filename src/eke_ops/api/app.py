@@ -4,6 +4,8 @@ from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.responses import RedirectResponse
+from fastapi.openapi.utils import get_openapi
+from fastapi.routing import APIRoute
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -11,6 +13,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from eke_ops.infrastructure.db.session import engine
 from eke_ops.infrastructure.auth.demo import get_demo_principal
 from eke_ops.infrastructure.auth.accounts import router as accounts_router
+from eke_ops.infrastructure.auth.guard import authenticate, public
 from eke_ops.modules.identity.audit import record_decision
 from eke_ops.modules.identity.policy import AuthorizationDenied, Principal, authorize
 
@@ -20,10 +23,11 @@ class HealthResponse(BaseModel):
 
 
 app = FastAPI(
+    dependencies=[Depends(authenticate)],
     title="EKE Ops API",
     description=(
-        "Enterprise Knowledge EvalOps API. Phase 1 document reads use a local "
-        "demo identity header and enforce organization, workspace, department, "
+        "Enterprise Knowledge EvalOps API. Document reads use a server-assigned "
+        "demo identity and enforce organization, workspace, department, "
         "project, and classification rules. Set ENABLE_DEMO_AUTH=true for local use."
     ),
     version="0.1.0",
@@ -32,7 +36,28 @@ app = FastAPI(
 app.include_router(accounts_router)
 
 
+def custom_openapi() -> dict:
+    if not app.openapi_schema:
+        schema = get_openapi(title=app.title, version=app.version, description=app.description, routes=app.routes)
+        def mark_public(routes, prefix=""):
+            for route in routes:
+                if isinstance(route, APIRoute) and getattr(route.endpoint, "__public__", False):
+                    for method in route.methods:
+                        operation = schema.get("paths", {}).get(prefix + route.path_format, {}).get(method.lower())
+                        if operation is not None:
+                            operation.pop("security", None)
+                elif hasattr(route, "original_router"):
+                    mark_public(route.original_router.routes, prefix + route.include_context.prefix)
+        mark_public(app.routes)
+        app.openapi_schema = schema
+    return app.openapi_schema
+
+
+app.openapi = custom_openapi
+
+
 @app.get("/", include_in_schema=False)
+@public
 def swagger_home() -> RedirectResponse:
     """Open the interactive API documentation from the root URL."""
     return RedirectResponse(url="/docs")
@@ -44,6 +69,7 @@ def swagger_home() -> RedirectResponse:
     response_model=HealthResponse,
     responses={503: {"description": "PostgreSQL is unavailable"}},
 )
+@public
 def health() -> HealthResponse:
     """Return healthy only when PostgreSQL accepts a query."""
     try:

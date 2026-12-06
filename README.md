@@ -87,9 +87,20 @@ docker compose exec -T api python mock_data/seed.py | docker compose exec -T pos
 
 ## Demo login API
 
-With demo authentication enabled, `POST /auth/register` accepts `email`, `password` (at least eight characters), and `display_name`. `POST /auth/login` accepts the email and password and returns an eight-hour bearer token. Use it with `GET /auth/me`; `POST /auth/logout` revokes it. These endpoints are available in Swagger. Emails are normalized, passwords are stored as salted PBKDF2 hashes, and only token hashes are stored in PostgreSQL.
+With demo authentication enabled, `POST /auth/register` accepts `email`, `password` (at least eight characters), and `display_name`. `POST /auth/login` accepts the email and password and returns an eight-hour signed JWT bearer token. Use it with `GET /auth/me`; `POST /auth/logout` revokes it. These endpoints are available in Swagger. Emails are normalized, passwords are stored as salted PBKDF2 hashes, and session identifiers are stored as hashes in PostgreSQL. Existing opaque tokens are no longer accepted.
 
-This local demo has no email verification or production identity provider. Its bearer sessions are separate from the existing `X-Demo-User` document authorization and do not grant document access. Do not use real credentials. Compose enables demo authentication; outside Compose set `ENABLE_DEMO_AUTH=true` explicitly.
+API endpoints require a valid JWT by default. Mark exceptions with `@public`, placed below the FastAPI route decorator:
+
+```python
+from eke_ops.infrastructure.auth.guard import public
+
+@app.get("/example")
+@public
+def example():
+    return {"message": "public"}
+```
+
+Registration, login and health are public; Swagger is available at `/docs`. Set `JWT_SECRET_KEY` to at least 32 bytes and keep it private. Compose provides a local demo default; replace it outside local development. This demo has no email verification or production identity provider. Compose enables demo authentication; outside Compose set `ENABLE_DEMO_AUTH=true` explicitly. Do not use real credentials.
 
 ## Run the Phase 0 API locally
 
@@ -114,15 +125,13 @@ Open `http://127.0.0.1:8000/` or `/docs` for the interactive Swagger UI. The Ope
 
 ### Try Phase 1 document access
 
-The example `.env` enables fixture identity with `ENABLE_DEMO_AUTH=true`. This mode trusts the `X-Demo-User` header and is for local development only. With the demo fixture loaded, compare the same document as different users:
+Register an account and load the demo fixture. An operator must link the account to an existing demo user in the database; self-registration cannot choose a document identity. For example, in a local database:
 
-```bash
-curl -H 'X-Demo-User: user-fin' http://127.0.0.1:8000/documents/doc-atlas-budget
-curl -i -H 'X-Demo-User: user-eng' http://127.0.0.1:8000/documents/doc-atlas-budget
-curl -H 'X-Demo-User: user-cross' http://127.0.0.1:8000/documents
+```sql
+UPDATE eke_demo.demo_accounts SET demo_user_id = 'user-fin' WHERE email = 'demo@example.com';
 ```
 
-The Finance user receives the budget document, while the Engineering user gets a 404. The cross-functional user can list both Engineering and Finance documents for Atlas. Each document read decision is saved in `eke_demo.audit_events`. If `ENABLE_DEMO_AUTH` is absent or false, document endpoints return 503 until a production identity provider is configured. No token or OIDC validation is implemented yet.
+Log in with that account and supply its JWT as `Authorization: Bearer <token>` when calling `/documents`. The server resolves the linked user and applies document policy; an account without a linked identity receives 403. Each document read decision is saved in `eke_demo.audit_events`. The old `X-Demo-User` header is ignored. Production OIDC authentication is not implemented.
 
 `DATABASE_URL` uses SQLAlchemy's `postgresql+psycopg://` form. To load the synthetic demo fixture into the migrated database, use a libpq URL for `psql`:
 

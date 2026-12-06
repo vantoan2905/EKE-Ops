@@ -2,14 +2,18 @@
 
 import os
 from uuid import uuid4
+from datetime import datetime, timedelta, timezone
 
+import jwt
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 
 from eke_ops.api.app import app
 from eke_ops.core.config import settings
-from eke_ops.infrastructure.auth import accounts
+from eke_ops.infrastructure.auth import accounts, demo, guard
+from eke_ops.api import app as api_module
+from eke_ops.modules.identity import audit
 
 
 @pytest.fixture
@@ -19,7 +23,12 @@ def client(monkeypatch):
         pytest.skip("set EKE_TEST_DATABASE_URL to a migrated test database")
     engine = create_engine(database_url)
     monkeypatch.setattr(accounts, "engine", engine)
+    monkeypatch.setattr(guard, "engine", engine)
+    monkeypatch.setattr(demo, "engine", engine)
+    monkeypatch.setattr(api_module, "engine", engine)
+    monkeypatch.setattr(audit, "engine", engine)
     monkeypatch.setattr(settings, "enable_demo_auth", True)
+    monkeypatch.setattr(settings, "jwt_secret_key", "test-secret-key-with-at-least-32-bytes")
     with TestClient(app) as test_client:
         yield test_client, engine
     engine.dispose()
@@ -40,7 +49,10 @@ def test_registration_login_and_revocation(client):
         assert response.status_code == 200
         token = response.json()["access_token"]
         headers = {"Authorization": f"Bearer {token}"}
+        claims = jwt.decode(token, settings.jwt_secret_key, algorithms=["HS256"])
+        assert claims["sub"] == response.json()["user"]["id"]
         assert api.get("/auth/me", headers=headers).json()["email"] == email
+        assert api.get("/documents", headers={**headers, "X-Demo-User": "user-fin"}).status_code == 403
         with engine.connect() as connection:
             stored = connection.execute(text("SELECT password_hash FROM eke_demo.demo_accounts WHERE email = :email"), {"email": email}).scalar_one()
             assert password not in stored
@@ -56,3 +68,48 @@ def test_demo_auth_can_be_disabled(client, monkeypatch):
     api, _ = client
     monkeypatch.setattr(settings, "enable_demo_auth", False)
     assert api.post("/auth/login", json={"email": "test@example.com", "password": "demo-password"}).status_code == 503
+
+
+def test_guard_rejects_missing_expired_and_forged_tokens(client):
+    api, _ = client
+    assert api.get("/documents").status_code == 401
+    assert api.get("/auth/me").status_code == 401
+    now = datetime.now(timezone.utc)
+    claims = {"sub": "someone", "jti": "session", "iat": now, "exp": now - timedelta(seconds=1)}
+    expired = jwt.encode(claims, settings.jwt_secret_key, algorithm="HS256")
+    claims["exp"] = now + timedelta(hours=1)
+    forged = jwt.encode(claims, "wrong-key-that-is-at-least-32-bytes", algorithm="HS256")
+    for token in (expired, forged, "invalid"):
+        assert api.get("/auth/me", headers={"Authorization": f"Bearer {token}"}).status_code == 401
+    schema = api.get("/openapi.json").json()
+    assert "security" not in schema["paths"]["/auth/login"]["post"]
+    assert "security" in schema["paths"]["/documents"]["get"]
+
+
+def test_document_identity_is_server_assigned(client):
+    api, engine = client
+    uid = str(uuid4())
+    email = f"test-{uid}@example.com"
+    org, user, workspace, document = (f"{kind}-{uid}" for kind in ("org", "user", "workspace", "document"))
+    try:
+        assert api.post("/auth/register", json={"email": email, "password": "demo-password", "display_name": "Test"}).status_code == 201
+        with engine.begin() as connection:
+            connection.execute(text("INSERT INTO eke_demo.organizations(id, name) VALUES (:id, 'Test')"), {"id": org})
+            connection.execute(text("INSERT INTO eke_demo.users(id, organization_id, name, role) VALUES (:id, :org, 'Test', 'Employee')"), {"id": user, "org": org})
+            connection.execute(text("INSERT INTO eke_demo.workspaces(id, organization_id, name) VALUES (:id, :org, 'Test')"), {"id": workspace, "org": org})
+            connection.execute(text("""INSERT INTO eke_demo.documents(id, organization_id, workspace_id, title, version, owner_user_id, classification)
+                VALUES (:id, :org, :workspace, 'Test document', 1, :user, 'internal')"""),
+                {"id": document, "org": org, "workspace": workspace, "user": user})
+            connection.execute(text("UPDATE eke_demo.demo_accounts SET demo_user_id = :user WHERE email = :email"), {"user": user, "email": email})
+        token = api.post("/auth/login", json={"email": email, "password": "demo-password"}).json()["access_token"]
+        response = api.get(f"/documents/{document}", headers={"Authorization": f"Bearer {token}", "X-Demo-User": "someone-else"})
+        assert response.status_code == 200
+        assert response.json()["id"] == document
+    finally:
+        with engine.begin() as connection:
+            connection.execute(text("DELETE FROM eke_demo.audit_events WHERE user_id = :user"), {"user": user})
+            connection.execute(text("DELETE FROM eke_demo.demo_accounts WHERE email = :email"), {"email": email})
+            connection.execute(text("DELETE FROM eke_demo.documents WHERE id = :id"), {"id": document})
+            connection.execute(text("DELETE FROM eke_demo.workspaces WHERE id = :id"), {"id": workspace})
+            connection.execute(text("DELETE FROM eke_demo.users WHERE id = :id"), {"id": user})
+            connection.execute(text("DELETE FROM eke_demo.organizations WHERE id = :id"), {"id": org})

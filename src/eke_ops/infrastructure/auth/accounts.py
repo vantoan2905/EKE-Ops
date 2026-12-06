@@ -3,20 +3,20 @@
 import hashlib
 import hmac
 import secrets
-from typing import Annotated
+from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Security
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+import jwt
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from eke_ops.core.config import settings
 from eke_ops.infrastructure.db.session import engine
+from eke_ops.infrastructure.auth.guard import public, signing_key
 
 router = APIRouter(prefix="/auth", tags=["Demo authentication"])
-bearer = HTTPBearer(auto_error=False)
 ITERATIONS = 600_000
 
 
@@ -47,6 +47,7 @@ def demo_enabled() -> None:
 
 
 @router.post("/register", status_code=201, dependencies=[Depends(demo_enabled)])
+@public
 def register(body: Registration) -> dict:
     name = body.display_name.strip()
     if not name:
@@ -64,7 +65,9 @@ def register(body: Registration) -> dict:
 
 
 @router.post("/login", dependencies=[Depends(demo_enabled)])
+@public
 def login(body: Credentials) -> dict:
+    key = signing_key()
     email = normalize_email(body.email)
     with engine.begin() as connection:
         account = connection.execute(text("SELECT * FROM eke_demo.demo_accounts WHERE email = :email"),
@@ -73,35 +76,24 @@ def login(body: Credentials) -> dict:
         salt = stored.split("$", 1)[0]
         if not hmac.compare_digest(password_hash(body.password, salt), stored) or account is None:
             raise HTTPException(status_code=401, detail="invalid email or password")
-        token = secrets.token_urlsafe(32)
+        jti = secrets.token_urlsafe(32)
+        now = datetime.now(timezone.utc)
+        expires_at = now + timedelta(hours=8)
+        token = jwt.encode({"sub": account["id"], "jti": jti, "iat": now, "exp": expires_at}, key, algorithm="HS256")
         connection.execute(text("""INSERT INTO eke_demo.demo_sessions (token_hash, account_id, expires_at)
-            VALUES (:token_hash, :account_id, now() + interval '8 hours')"""),
-            {"token_hash": hashlib.sha256(token.encode()).hexdigest(), "account_id": account["id"]})
+            VALUES (:token_hash, :account_id, :expires_at)"""),
+            {"token_hash": hashlib.sha256(jti.encode()).hexdigest(), "account_id": account["id"], "expires_at": expires_at})
     return {"access_token": token, "token_type": "bearer", "expires_in": 28800,
             "user": {key: account[key] for key in ("id", "email", "display_name")}}
 
 
-def session(credentials: Annotated[HTTPAuthorizationCredentials | None, Security(bearer)]) -> tuple[dict, str]:
-    if credentials is None:
-        raise HTTPException(status_code=401, detail="bearer token required")
-    token_hash = hashlib.sha256(credentials.credentials.encode()).hexdigest()
-    with engine.connect() as connection:
-        account = connection.execute(text("""SELECT a.id, a.email, a.display_name
-            FROM eke_demo.demo_sessions s JOIN eke_demo.demo_accounts a ON a.id = s.account_id
-            WHERE s.token_hash = :token_hash AND s.expires_at > now()"""),
-            {"token_hash": token_hash}).mappings().first()
-    if not account:
-        raise HTTPException(status_code=401, detail="invalid or expired token")
-    return dict(account), token_hash
-
-
 @router.get("/me", dependencies=[Depends(demo_enabled)])
-def me(current: Annotated[tuple[dict, str], Depends(session)]) -> dict:
-    return current[0]
+def me(request: Request) -> dict:
+    return {key: request.state.account[key] for key in ("id", "email", "display_name")}
 
 
 @router.post("/logout", status_code=204, dependencies=[Depends(demo_enabled)])
-def logout(current: Annotated[tuple[dict, str], Depends(session)]) -> None:
+def logout(request: Request) -> None:
     with engine.begin() as connection:
         connection.execute(text("DELETE FROM eke_demo.demo_sessions WHERE token_hash = :token_hash"),
-                           {"token_hash": current[1]})
+                           {"token_hash": request.state.token_hash})
