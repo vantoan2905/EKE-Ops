@@ -22,3 +22,7 @@
 	path = ocr_api_lib
 	url = https://github.com/vantoan2905/EKE-Lib-APIs.git
 	branch = dev
+[submodule "mcp_server"]
+	path = mcp_server
+	url = https://github.com/vantoan2905/EKE-MCP-Server.git
+	branch = dev
