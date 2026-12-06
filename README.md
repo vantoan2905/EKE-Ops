@@ -32,7 +32,7 @@
 └── docs/                 # Decisions and UI screenshots
 ```
 
-The frontend and backend are independent Git repositories and can be built and deployed separately. The `ocr_core`, `ocr_api_lib`, `ocr_local_lib`, and `ocr_skd` directories are also independent repositories; they currently contain only placeholder documentation. These repositories are not Git submodules, so clone them separately into the named directories before using the root Compose configuration. The frontend and backend initial commits are snapshots; earlier history remains in the original repository. The repositories are configured with the following GitHub remotes:
+The frontend and backend are independent Git repositories and can be built and deployed separately. The `ocr_core`, `ocr_api_lib`, `ocr_local_lib`, and `ocr_skd` directories are also independent repositories; they currently contain only placeholder documentation. These repositories are independent, not Git submodules. After cloning the root repository, run `./repo.sh clone all` to clone them into the expected directories before using root Compose. The frontend and backend initial commits are snapshots; earlier history remains in the original repository. The repositories are configured with the following GitHub remotes:
 
 - `frontend`: https://github.com/vantoan2905/EKE-UI
 - `backend`: https://github.com/vantoan2905/EKE-Server
@@ -42,6 +42,27 @@ The frontend and backend are independent Git repositories and can be built and d
 - `ocr_api_lib`: https://github.com/vantoan2905/EKE-Lib-APIs
 
 Both projects can be built and deployed separately. See the [backend README](backend/README.md) and [frontend README](frontend/README.md) for their own environment files, build commands and deployment instructions. Cross-origin browser access is supported through the backend's `CORS_ALLOWED_ORIGINS` setting; alternatively, route `/api` through a same-origin frontend proxy.
+
+## Branch workflow
+
+Each project uses `master` for the stable branch and `dev` for integration and testing. Create feature branches from `dev`, merge completed work back into `dev` for testing, and merge tested changes from `dev` into `master`. GitHub uses `master` as the default branch. The older `main` branches are retained while consumers migrate.
+
+Both branches are published on GitHub. `./repo.sh clone` checks out `dev` for new local clones. Branch protection is configured separately on GitHub; avoid deleting `main` until consumers have migrated.
+
+## Manage project repositories
+
+Use `repo.sh` from the root to work with the six independent repositories. It does not include the root repository:
+
+```bash
+./repo.sh clone all
+./repo.sh status all
+./repo.sh fetch all
+./repo.sh update frontend
+./repo.sh push backend
+./repo.sh push all
+```
+
+`clone` leaves existing repositories untouched and clones missing repositories on `dev`. `update` uses `git pull --ff-only` on the current branch; it will not overwrite local work or merge divergent history. `push` pushes the current branch to `origin` and sets the upstream. It never commits changes or force-pushes. Configure GitHub authentication before fetching or pushing private repositories. Run `./repo.sh --help` for all project aliases. When `all` is selected, the script reports failures after trying every repository.
 
 ## View the UI demo
 
