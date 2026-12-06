@@ -10,6 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from eke_ops.infrastructure.db.session import engine
 from eke_ops.infrastructure.auth.demo import get_demo_principal
+from eke_ops.infrastructure.auth.accounts import router as accounts_router
 from eke_ops.modules.identity.audit import record_decision
 from eke_ops.modules.identity.policy import AuthorizationDenied, Principal, authorize
 
@@ -28,6 +29,7 @@ app = FastAPI(
     version="0.1.0",
     swagger_ui_parameters={"docExpansion": "list", "displayRequestDuration": True, "filter": True},
 )
+app.include_router(accounts_router)
 
 
 @app.get("/", include_in_schema=False)
