@@ -27,36 +27,34 @@ Each project uses `master` as its stable branch and `dev` for integration and te
 - [ ] Run repeatable evaluations of retrieval quality, answer quality, latency, and cost.
 - [ ] Record traces and audit events without exposing restricted content to unauthorized users.
 
-## Current repository
+## Project repositories
 
-```text
-.
-├── backend/              # Independent Python API, migrations, fixtures and tests
-│   ├── src/eke_ops/      # API, identity, modules and infrastructure
-│   ├── migrations/       # Alembic migrations
-│   ├── mock_data/        # Development fixtures
-│   ├── tests/            # Backend tests
-│   ├── pyproject.toml    # Python dependencies
-│   ├── Dockerfile        # Independently buildable API image
-│   └── .env.example      # Backend settings
-├── frontend/             # Independent React UI and Docker image
-│   ├── src/
-│   └── .env.example      # Frontend settings
-├── compose.yaml          # Optional local orchestration
-├── architecture.md       # Architecture and system flows
-└── docs/                 # Decisions and UI screenshots
+This repository coordinates seven Git submodules. Each submodule has its own source, history, branches, and GitHub repository. The root Compose file starts the frontend and backend together; each can also be run independently.
+
+| Directory | Repository | Current status |
+| --- | --- | --- |
+| `frontend` | [EKE-UI](https://github.com/vantoan2905/EKE-UI) | React demo with authentication, work views, and OCR workspace |
+| `backend` | [EKE-Server](https://github.com/vantoan2905/EKE-Server) | FastAPI, demo authentication, PostgreSQL, and authorization |
+| `ocr_core` | [EKE-Core](https://github.com/vantoan2905/EKE-Core) | Placeholder documentation |
+| `ocr_local_lib` | [EKE-Lib-local](https://github.com/vantoan2905/EKE-Lib-local) | Placeholder documentation |
+| `ocr_api_lib` | [EKE-Lib-APIs](https://github.com/vantoan2905/EKE-Lib-APIs) | Placeholder documentation |
+| `ocr_skd` | [EKE-Skd](https://github.com/vantoan2905/EKE-Skd) | Placeholder documentation |
+| `mcp_server` | [EKE-MCP-Server](https://github.com/vantoan2905/EKE-MCP-Server) | Placeholder documentation; server not implemented |
+
+The OCR workspace supports local document preview and manual Markdown editing; OCR recognition is not connected. The frontend and backend initial commits are snapshots; earlier history remains in this repository.
+
+## Clone the projects
+
+Clone the root repository with its recorded submodule versions:
+
+```bash
+git clone --recurse-submodules https://github.com/vantoan2905/EKE-Ops.git
+cd EKE-Ops
 ```
 
-The frontend and backend are independent Git repositories and can be built and deployed separately. The `ocr_core`, `ocr_api_lib`, `ocr_local_lib`, and `ocr_skd` directories are also separate repositories; they currently contain only placeholder documentation. The root repository links to them as Git submodules, so their folder entries open the corresponding repositories on GitHub. After cloning the root repository, run `git submodule update --init --recursive` or `./repo.sh clone all` to populate them before using root Compose. The frontend and backend initial commits are snapshots; earlier history remains in the original repository. The repositories are configured with the following GitHub remotes:
+For an existing root checkout, initialize the submodules with `git submodule update --init --recursive` or use `./repo.sh clone all`. The root repository records a specific commit for each submodule; update and commit its pointer when a new version should be shared.
 
-- `frontend`: https://github.com/vantoan2905/EKE-UI
-- `backend`: https://github.com/vantoan2905/EKE-Server
-- `ocr_core`: https://github.com/vantoan2905/EKE-Core
-- `ocr_local_lib`: https://github.com/vantoan2905/EKE-Lib-local
-- `ocr_skd`: https://github.com/vantoan2905/EKE-Skd
-- `ocr_api_lib`: https://github.com/vantoan2905/EKE-Lib-APIs
-
-Both projects can be built and deployed separately. See the [backend README](backend/README.md) and [frontend README](frontend/README.md) for their own environment files, build commands and deployment instructions. Cross-origin browser access is supported through the backend's `CORS_ALLOWED_ORIGINS` setting; alternatively, route `/api` through a same-origin frontend proxy.
+See the [backend README](https://github.com/vantoan2905/EKE-Server/blob/dev/README.md) and [frontend README](https://github.com/vantoan2905/EKE-UI/blob/dev/README.md) for project-specific setup and deployment instructions. Cross-origin browser access is supported through the backend's `CORS_ALLOWED_ORIGINS` setting; alternatively, route `/api` through a same-origin frontend proxy.
 
 ## Branch workflow
 
@@ -66,7 +64,7 @@ Both branches are published on GitHub. `./repo.sh clone` checks out `dev` when i
 
 ## Manage project repositories
 
-Use `repo.sh` from the root to work with the six submodule repositories. It does not include the root repository:
+Use `repo.sh` from the root to work with the seven submodule repositories. It does not include the root repository:
 
 ```bash
 ./repo.sh clone all
@@ -104,7 +102,7 @@ npm run dev
 
 Open [http://127.0.0.1:5173](http://127.0.0.1:5173), or the address printed by Vite. Register a demo account with an email, then choose a display name and role. You can explore the chat, role-based sample dashboard, and work management views, including sample approval requests.
 
-The UI uses the backend for registration, login, session validation and logout. Start the API separately when running Vite; its development proxy forwards `/api` to `VITE_API_PROXY_TARGET` in `frontend/.env`. Accounts created by the earlier browser-only demo must be registered again. Chat, dashboards and work management still use fictional browser-local data; document management is a placeholder. See the [frontend README](frontend/README.md) for details and test commands.
+The UI uses the backend for registration, login, session validation and logout. Start the API separately when running Vite; its development proxy forwards `/api` to `VITE_API_PROXY_TARGET` in `frontend/.env`. Accounts created by the earlier browser-only demo must be registered again. Chat, dashboards and work management still use fictional browser-local data; document management is a placeholder. See the [frontend README](https://github.com/vantoan2905/EKE-UI/blob/dev/README.md) for details and test commands.
 
 The **OCR workspace** in the top navigation provides side-by-side document preview and editable Markdown. It accepts local PDF, PNG, JPEG and WebP files up to 25 MB; you can copy or export text entered in the editor. Files remain in the browser. OCR extraction is not connected yet.
 
@@ -169,7 +167,7 @@ uv run alembic upgrade head
 uv run uvicorn eke_ops.api.app:app --reload
 ```
 
-Use a `DATABASE_URL` reachable from the backend process. The API health endpoint is at http://127.0.0.1:8000/health and Swagger is at http://127.0.0.1:8000/docs. For independent container deployment and cross-origin access, see [backend/README.md](backend/README.md).
+Use a `DATABASE_URL` reachable from the backend process. The API health endpoint is at http://127.0.0.1:8000/health and Swagger is at http://127.0.0.1:8000/docs. For independent container deployment and cross-origin access, see the [backend README](https://github.com/vantoan2905/EKE-Server/blob/dev/README.md).
 
 ### Try Phase 1 document access
 
