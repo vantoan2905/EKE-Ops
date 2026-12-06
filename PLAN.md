@@ -4,7 +4,7 @@
 
 Build a reproducible demo that ingests enterprise documents, answers questions from evidence each user may access, and compares retrieval and answer quality across configurations. The first release should make tenant isolation and access decisions visible in tests, citations, audit records, and experiment results.
 
-This plan builds on [README.md](README.md), [architecture.md](architecture.md), and the synthetic fixture in [backend/mock_data/demo.json](backend/mock_data/demo.json). The repository contains a runnable API and frontend; the Python CLI remains a placeholder.
+This plan builds on [README.md](README.md), [architecture.md](architecture.md), and the synthetic fixture in [database/mock_data/demo.json](database/mock_data/demo.json). The repository contains a runnable API and frontend; the Python CLI remains a placeholder.
 
 ## Guiding decisions
 

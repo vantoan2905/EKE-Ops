@@ -4,6 +4,23 @@
 
 > **Project status:** Phase 1 in progress. The API supports demo-only identity and permission-aware document reads with audit records. A standalone UI demo is available; production authentication, retrieval, evaluation, and a backend-connected dashboard are still planned.
 
+## Project repositories
+
+EKE Ops is being split into separate projects. The frontend, backend, and OCR projects are linked as submodules. The MCP server repository is initialized; its submodule is being integrated on the [feature branch](https://github.com/vantoan2905/EKE-Ops/tree/feature/project-submodule-links).
+
+| Project | Repository |
+| --- | --- |
+| Frontend | [EKE-UI](https://github.com/vantoan2905/EKE-UI) |
+| Backend | [EKE-Server](https://github.com/vantoan2905/EKE-Server) |
+| Database | [EKE-Infra](https://github.com/vantoan2905/EKE-DB) |
+| OCR core | [EKE-Core](https://github.com/vantoan2905/EKE-Core) |
+| Local OCR library | [EKE-Lib-local](https://github.com/vantoan2905/EKE-Lib-local) |
+| OCR SDK | [EKE-Skd](https://github.com/vantoan2905/EKE-Skd) |
+| OCR API library | [EKE-Lib-APIs](https://github.com/vantoan2905/EKE-Lib-APIs) |
+| MCP server | [EKE-MCP-Server](https://github.com/vantoan2905/EKE-MCP-Server) |
+
+Each project uses `master` as its stable branch and `dev` for integration and testing. The OCR and MCP repositories currently contain placeholder documentation.
+
 ## What the project aims to do
 
 - [ ] Ingest and version enterprise documents with tenant, owner, and classification metadata.
@@ -12,36 +29,35 @@
 - [ ] Run repeatable evaluations of retrieval quality, answer quality, latency, and cost.
 - [ ] Record traces and audit events without exposing restricted content to unauthorized users.
 
-## Current repository
+## Project repositories
 
-```text
-.
-├── backend/              # Independent Python API, migrations, fixtures and tests
-│   ├── src/eke_ops/      # API, identity, modules and infrastructure
-│   ├── migrations/       # Alembic migrations
-│   ├── mock_data/        # Development fixtures
-│   ├── tests/            # Backend tests
-│   ├── pyproject.toml    # Python dependencies
-│   ├── Dockerfile        # Independently buildable API image
-│   └── .env.example      # Backend settings
-├── frontend/             # Independent React UI and Docker image
-│   ├── src/
-│   └── .env.example      # Frontend settings
-├── compose.yaml          # Optional local orchestration
-├── architecture.md       # Architecture and system flows
-└── docs/                 # Decisions and UI screenshots
+This repository coordinates eight Git submodules. Each submodule has its own source, history, branches, and GitHub repository. The root Compose file starts the frontend and backend together; each can also be run independently.
+
+| Directory | Repository | Current status |
+| --- | --- | --- |
+| `frontend` | [EKE-UI](https://github.com/vantoan2905/EKE-UI) | React demo with authentication, work views, and OCR workspace |
+| `backend` | [EKE-Server](https://github.com/vantoan2905/EKE-Server) | FastAPI, demo authentication, and authorization |
+| `database` | [EKE-Infra](https://github.com/vantoan2905/EKE-DB) | Independent PostgreSQL service and development initialization |
+| `ocr_core` | [EKE-Core](https://github.com/vantoan2905/EKE-Core) | Placeholder documentation |
+| `ocr_local_lib` | [EKE-Lib-local](https://github.com/vantoan2905/EKE-Lib-local) | Placeholder documentation |
+| `ocr_api_lib` | [EKE-Lib-APIs](https://github.com/vantoan2905/EKE-Lib-APIs) | Placeholder documentation |
+| `ocr_skd` | [EKE-Skd](https://github.com/vantoan2905/EKE-Skd) | Placeholder documentation |
+| `mcp_server` | [EKE-MCP-Server](https://github.com/vantoan2905/EKE-MCP-Server) | Placeholder documentation; server not implemented |
+
+The OCR workspace supports local document preview and manual Markdown editing; OCR recognition is not connected. The frontend and backend initial commits are snapshots; earlier history remains in this repository.
+
+## Clone the projects
+
+Clone the root repository with its recorded submodule versions:
+
+```bash
+git clone --recurse-submodules https://github.com/vantoan2905/EKE-Ops.git
+cd EKE-Ops
 ```
 
-The frontend and backend are independent Git repositories and can be built and deployed separately. The `ocr_core`, `ocr_api_lib`, `ocr_local_lib`, and `ocr_skd` directories are also separate repositories; they currently contain only placeholder documentation. The root repository links to them as Git submodules, so their folder entries open the corresponding repositories on GitHub. After cloning the root repository, run `git submodule update --init --recursive` or `./repo.sh clone all` to populate them before using root Compose. The frontend and backend initial commits are snapshots; earlier history remains in the original repository. The repositories are configured with the following GitHub remotes:
+For an existing root checkout, initialize the submodules with `git submodule update --init --recursive` or use `./repo.sh clone all`. The root repository records a specific commit for each submodule; update and commit its pointer when a new version should be shared.
 
-- `frontend`: https://github.com/vantoan2905/EKE-UI
-- `backend`: https://github.com/vantoan2905/EKE-Server
-- `ocr_core`: https://github.com/vantoan2905/EKE-Core
-- `ocr_local_lib`: https://github.com/vantoan2905/EKE-Lib-local
-- `ocr_skd`: https://github.com/vantoan2905/EKE-Skd
-- `ocr_api_lib`: https://github.com/vantoan2905/EKE-Lib-APIs
-
-Both projects can be built and deployed separately. See the [backend README](backend/README.md) and [frontend README](frontend/README.md) for their own environment files, build commands and deployment instructions. Cross-origin browser access is supported through the backend's `CORS_ALLOWED_ORIGINS` setting; alternatively, route `/api` through a same-origin frontend proxy.
+See the [backend README](https://github.com/vantoan2905/EKE-Server/blob/dev/README.md) and [frontend README](https://github.com/vantoan2905/EKE-UI/blob/dev/README.md) for project-specific setup and deployment instructions. Cross-origin browser access is supported through the backend's `CORS_ALLOWED_ORIGINS` setting; alternatively, route `/api` through a same-origin frontend proxy.
 
 ## Branch workflow
 
@@ -51,7 +67,7 @@ Both branches are published on GitHub. `./repo.sh clone` checks out `dev` when i
 
 ## Manage project repositories
 
-Use `repo.sh` from the root to work with the six submodule repositories. It does not include the root repository:
+Use `repo.sh` from the root to work with the eight submodule repositories. It does not include the root repository:
 
 ```bash
 ./repo.sh clone all
@@ -89,32 +105,33 @@ npm run dev
 
 Open [http://127.0.0.1:5173](http://127.0.0.1:5173), or the address printed by Vite. Register a demo account with an email, then choose a display name and role. You can explore the chat, role-based sample dashboard, and work management views, including sample approval requests.
 
-The UI uses the backend for registration, login, session validation and logout. Start the API separately when running Vite; its development proxy forwards `/api` to `VITE_API_PROXY_TARGET` in `frontend/.env`. Accounts created by the earlier browser-only demo must be registered again. Chat, dashboards and work management still use fictional browser-local data; document management is a placeholder. See the [frontend README](frontend/README.md) for details and test commands.
+The UI uses the backend for registration, login, session validation and logout. Start the API separately when running Vite; its development proxy forwards `/api` to `VITE_API_PROXY_TARGET` in `frontend/.env`. Accounts created by the earlier browser-only demo must be registered again. Chat, dashboards and work management still use fictional browser-local data; document management is a placeholder. See the [frontend README](https://github.com/vantoan2905/EKE-UI/blob/dev/README.md) for details and test commands.
 
 The **OCR workspace** in the top navigation provides side-by-side document preview and editable Markdown. It accepts local PDF, PNG, JPEG and WebP files up to 25 MB; you can copy or export text entered in the editor. Files remain in the browser. OCR extraction is not connected yet.
 
 ## Run the full stack with Docker Compose
 
-Each project has its own Compose file and `.env`. With Docker Compose installed, prepare both environment files and run the combined stack from the repository root:
+Each service has its own Compose file and `.env`. With Docker Compose 2.24.4 or newer installed, prepare the environment files and run the combined stack from the repository root:
 
 ```bash
+cp database/.env.example database/.env
 cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env
 docker compose up --build -d
 ```
 
-Keep existing `.env` files rather than overwriting them. The root Compose file includes both project configurations. Run `docker compose up --build -d` inside `backend/` to start the API and PostgreSQL independently, or inside `frontend/` to start only the UI. Do not start the same services both from the root and from a project directory at the same time: the host ports are shared.
+Keep existing `.env` files rather than overwriting them. The root Compose file includes EKE-Infra, the API and the UI. For separate startup, run `docker compose up -d` in `database/`, wait for `migrate` to finish successfully, then start the backend and frontend. Stop a stack before starting the same services through another Compose project.
 
-`backend/.env` contains PostgreSQL credentials, API settings and both local and container database URLs. `COMPOSE_DATABASE_URL` must match the database credentials and be reachable from the API container. `frontend/.env` contains the UI port, build-time API URL and Nginx upstream. Both projects use `EKE_NETWORK_NAME` to communicate over a shared Docker network. Configure matching values in both files; changing PostgreSQL credentials does not update credentials in an existing volume. The earlier root `.env`, if present during migration, is preserved locally as `.env.legacy`.
+Set matching database credentials, database name and `DATABASE_NETWORK_NAME` in `database/.env` and `backend/.env`; `DATABASE_MIGRATION_URL` must match the database credentials. `COMPOSE_DATABASE_URL` must be reachable from the API container. The API and frontend also use matching `EKE_NETWORK_NAME` values. Existing PostgreSQL volumes retain their original credentials.
 
-Open the UI at [http://127.0.0.1:5173](http://127.0.0.1:5173) and the API documentation at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs). Compose starts PostgreSQL and applies migrations before starting the API. The development database is `eke_ops_dev`, with application tables in schema `eke_dev`. PostgreSQL is exposed on localhost port 5433 by default; set `POSTGRES_PORT` to change it. Data persists in the named `eke-ops_postgres_data` volume by default. To stop the services, run `docker compose down`.
+The API documentation is at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) and the UI at [http://127.0.0.1:5173](http://127.0.0.1:5173). EKE-Infra preserves the existing `eke-ops_postgres_data` volume and exposes PostgreSQL on localhost port 5433 by default. EKE-Infra applies its Alembic migrations after database initialization.
 
-On the first start with an existing Compose volume, the initialization service copies the previous `eke_ops` database into `eke_ops_dev` before migrations rename its schema. The old database is kept as a snapshot and is not synchronized afterward. Stop clients that write to the old database during the transition. Existing `eke_ops_dev` databases are never replaced. For local API commands outside Compose, configure `backend/.env` to use `eke_ops_dev` on port 5433.
+When the target database does not exist, the initialization service copies the legacy `eke_ops` database if available. Stop writers during the copy; the legacy database is retained and not synchronized. Back up important data before migration. See [EKE-Infra](database/README.md) for details.
 
-The UI uses the API for authentication. To load the document fixtures for the API, run:
+To seed the development database:
 
 ```bash
-docker compose exec -T api python mock_data/seed.py | docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U eke_ops -d eke_ops_dev
+docker compose run --rm --no-deps migrate python mock_data/seed.py | docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U eke_ops -d eke_ops_dev
 ```
 
 Login accounts are stored in `eke_dev.accounts`, and their sessions are stored in `eke_dev.account_sessions`. The `accounts.user_id` column links an account to a row in `eke_dev.users`, which contains the organization, role, departments and projects used by document authorization.
@@ -150,11 +167,10 @@ Start PostgreSQL using the root Compose setup or use an existing PostgreSQL serv
 cd backend
 cp .env.example .env
 uv sync
-uv run alembic upgrade head
 uv run uvicorn eke_ops.api.app:app --reload
 ```
 
-Use a `DATABASE_URL` reachable from the backend process. The API health endpoint is at http://127.0.0.1:8000/health and Swagger is at http://127.0.0.1:8000/docs. For independent container deployment and cross-origin access, see [backend/README.md](backend/README.md).
+Use a `DATABASE_URL` reachable from the backend process. The API health endpoint is at http://127.0.0.1:8000/health and Swagger is at http://127.0.0.1:8000/docs. For independent container deployment and cross-origin access, see the [backend README](https://github.com/vantoan2905/EKE-Server/blob/dev/README.md).
 
 ### Try Phase 1 document access
 
@@ -170,21 +186,21 @@ Log in with that account and supply its JWT as `Authorization: Bearer <token>` w
 
 ```bash
 export PSQL_DATABASE_URL=postgresql://eke_ops:eke_ops@localhost:5433/eke_ops_dev
-uv run --directory backend python mock_data/seed.py | psql -X -v ON_ERROR_STOP=1 "$PSQL_DATABASE_URL"
+python database/mock_data/seed.py | psql -X -v ON_ERROR_STOP=1 "$PSQL_DATABASE_URL"
 psql -X "$PSQL_DATABASE_URL" -c 'SELECT count(*) FROM eke_dev.document_chunks;'
 ```
 
-The migration creates the same initial demo tables as `mock_data/schema.sql`. Use `uv run alembic upgrade head` for application setup; `mock_data/schema.sql` remains a standalone fixture helper. Configuration is read from environment variables or `.env`. The implementation plan is in [PLAN.md](PLAN.md).
+The migration creates the same initial demo tables as `mock_data/schema.sql`. Use `docker compose run --rm migrate` for application setup; `mock_data/schema.sql` remains a standalone fixture helper. Configuration is read from environment variables or `.env`. The implementation plan is in [PLAN.md](PLAN.md).
 
 ## Mock data
 
-[`backend/mock_data/demo.json`](backend/mock_data/demo.json) contains synthetic organizations, users, access-scoped document chunks, evaluation cases, and an illustrative experiment run. It covers two tenants and three projects, including Engineering, Finance, Operations, and Security records. Four cases ask the same Atlas question as Engineering, Finance, a cross-functional user, and a user from another tenant; the other cases cover project and department-specific questions. Each case lists only the relevant evidence that user may access. These are fictional development records, loaded into PostgreSQL with the commands below; the application does not load them automatically yet.
+[`database/mock_data/demo.json`](database/mock_data/demo.json) contains synthetic organizations, users, access-scoped document chunks, evaluation cases, and an illustrative experiment run. It covers two tenants and three projects, including Engineering, Finance, Operations, and Security records. Four cases ask the same Atlas question as Engineering, Finance, a cross-functional user, and a user from another tenant; the other cases cover project and department-specific questions. Each case lists only the relevant evidence that user may access. These are fictional development records, loaded into PostgreSQL with the commands below; the application does not load them automatically yet.
 
 ```python
 import json
 from pathlib import Path
 
-demo = json.loads(Path("backend/mock_data/demo.json").read_text())
+demo = json.loads(Path("database/mock_data/demo.json").read_text())
 print(demo["evaluation_dataset"]["cases"][0]["expected_answer"])
 ```
 
@@ -193,8 +209,8 @@ The fixture is intended for future ingestion, authorization, retrieval, and eval
 To load the fixture into PostgreSQL after the Phase 0 setup above, use the migrated database and the `PSQL_DATABASE_URL` value shown there. Seeding updates rows with the same fixture IDs.
 
 ```bash
-uv run --directory backend alembic upgrade head
-uv run --directory backend python mock_data/seed.py | psql -X -v ON_ERROR_STOP=1 "$PSQL_DATABASE_URL"
+docker compose run --rm migrate
+python database/mock_data/seed.py | psql -X -v ON_ERROR_STOP=1 "$PSQL_DATABASE_URL"
 ```
 
 The tables live in the `eke_dev` schema. For example, inspect which chunks the Engineering user can read in the demo:
@@ -209,12 +225,12 @@ The view illustrates tenant, project, and department filtering. It does not repl
 
 ### Large generated data
 
-For load testing and for tests with many users, [`backend/mock_data/generate.py`](backend/mock_data/generate.py) builds a larger synthetic dataset with the same tables. It uses only the standard library. The output is deterministic for a given `--seed`, and generation fails if any expected evidence breaks the access rule used by `authorized_chunks`.
+For load testing and for tests with many users, [`database/mock_data/generate.py`](database/mock_data/generate.py) builds a larger synthetic dataset with the same tables. It uses only the standard library. The output is deterministic for a given `--seed`, and generation fails if any expected evidence breaks the access rule used by `authorized_chunks`.
 
 ```bash
-uv run --directory backend python mock_data/generate.py --scale large        # small | medium | large | xlarge
-uv run --directory backend alembic upgrade head
-psql -X -v ON_ERROR_STOP=1 "$PSQL_DATABASE_URL" -f backend/mock_data/generated/large/load.sql
+python database/mock_data/generate.py --scale large        # small | medium | large | xlarge
+docker compose run --rm migrate
+psql -X -v ON_ERROR_STOP=1 "$PSQL_DATABASE_URL" -f database/mock_data/generated/large/load.sql
 ```
 
 | Scale | Orgs | Users | Documents | Eval cases | Experiment results |
@@ -224,7 +240,7 @@ psql -X -v ON_ERROR_STOP=1 "$PSQL_DATABASE_URL" -f backend/mock_data/generated/l
 | large | 10 | 10,000 | 25,000 (~52k chunks) | 10,000 | 80,000 |
 | xlarge | 20 | 100,000 | 100,000 | 40,000 | 320,000 |
 
-Override any size with `--orgs`, `--users-per-org`, `--docs-per-org`, `--cases-per-org`, or `--runs-per-config`. Output goes to `backend/mock_data/generated/<scale>/` (git-ignored):
+Override any size with `--orgs`, `--users-per-org`, `--docs-per-org`, `--cases-per-org`, or `--runs-per-config`. Output goes to `database/mock_data/generated/<scale>/` (git-ignored):
 
 - `fixture.json` has the same records as `demo.json`, but `evaluation_datasets` and `experiments` are lists, and each experiment has a `runs` list. Each case also carries `case_type` (`authorized`, `denied`, `cross_tenant`, or `compound`) and `target_chunk_ids`, the chunks that answer the question whether or not the user may read them.
 - `load.sql` uses `COPY` and replaces all rows whose IDs start with `gen-`, so it can be loaded next to the demo fixture and reloaded safely.
