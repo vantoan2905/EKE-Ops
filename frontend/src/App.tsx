@@ -7,6 +7,7 @@ import { CHAT_KEY, SESSION_KEY, demoReply, isChartQuestion, newConversation, pro
 import { LANGUAGE_KEY, translate, type Language, type TranslationKey } from './lib/i18n'
 import { WorkWorkspace, type WorkView } from './components/WorkWorkspace'
 import { DemoChartView } from './components/DemoChart'
+import { AuthError, TOKEN_KEY, currentAccount, register, requestPasswordReset, resetPassword, signIn, signOut, type Account } from './lib/auth'
 import './style.css'
 
 type Translator = (key: TranslationKey) => string
@@ -39,14 +40,16 @@ function ThemeSwitch({ dark, onToggle, t }: { dark: boolean; onToggle: () => voi
 function Brand({ compact = false, t }: { compact?: boolean; t: Translator }) {
   return <div className="brand has-tooltip" tabIndex={0} aria-label={t('EKE Ops knowledge assistant')} data-tooltip={t('EKE Ops knowledge assistant')}><div className="brand-mark"><span>E</span><span className="brand-spark"><Sparkles size={9} aria-hidden="true"/></span></div>{!compact && <div><div className="brand-name">eke<span>ops</span><span className="brand-dot">.</span></div><div className="brand-sub">KNOWLEDGE ASSISTANT</div></div>}</div>
 }
-type DemoAccount = { name: string; role: DemoRole }
-const ACCOUNTS_KEY = 'eke-ops-demo-accounts-v1'
 const ACCOUNT_EMAIL_KEY = 'eke-ops-demo-email-v1'
-function readAccounts(): Record<string, DemoAccount> {
-  try { const raw = JSON.parse(localStorage.getItem(ACCOUNTS_KEY) || '{}'); if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}; return Object.fromEntries(Object.entries(raw).filter((entry): entry is [string, DemoAccount] => { const account = entry[1] as DemoAccount | null; return !!account && typeof account.name === 'string' && ['employee', 'manager', 'developer'].includes(account.role) })) } catch { return {} }
+const ROLE_BY_EMAIL_KEY = 'eke-ops-demo-roles-v1'
+function readRoles(): Record<string, DemoRole> {
+  try { return JSON.parse(localStorage.getItem(ROLE_BY_EMAIL_KEY) || '{}') } catch { return {} }
 }
-function Login({ onLogin, t, language, onLanguageChange, dark, onToggleTheme }: { onLogin: (name: string, role: DemoRole, email: string, register: boolean) => void; t: Translator; language: Language; onLanguageChange: (language: Language) => void; dark: boolean; onToggleTheme: () => void }) {
-  const [mode, setMode] = useState<'signin' | 'register' | 'setup'>('signin')
+function Login({ onLogin, t, language, onLanguageChange, dark, onToggleTheme }: { onLogin: (account: Account, token: string, role: DemoRole) => void; t: Translator; language: Language; onLanguageChange: (language: Language) => void; dark: boolean; onToggleTheme: () => void }) {
+  const [resetToken, setResetToken] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('reset-password') || '')
+  const [mode, setMode] = useState<'signin' | 'register' | 'setup' | 'forgot' | 'reset'>(() => resetToken ? 'reset' : 'signin')
+  const [notice, setNotice] = useState<TranslationKey | null>(null)
+  useEffect(() => { if (resetToken && window.location.hash) window.history.replaceState(null, '', window.location.pathname + window.location.search) }, [])
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
@@ -54,20 +57,81 @@ function Login({ onLogin, t, language, onLanguageChange, dark, onToggleTheme }: 
   const [name, setName] = useState('')
   const [role, setRole] = useState<DemoRole>('employee')
   const [error, setError] = useState<TranslationKey | null>(null)
-  function handleAuth(event: React.FormEvent) {
-    event.preventDefault()
-    const normalized = email.trim().toLowerCase()
-    const existing = readAccounts()[normalized]
-    if (mode === 'register') { if (password !== confirmation) { setError('Passwords do not match.'); return }; if (existing) { setError('This demo account already exists. Please sign in.'); return }; setError(null); setPassword(''); setConfirmation(''); setMode('setup'); return }
-    if (!existing) { setError('No demo account found. Please create one first.'); return }
-    onLogin(existing.name, existing.role, normalized, false)
+  const [busy, setBusy] = useState(false)
+  const [registered, setRegistered] = useState(false)
+  function errorMessage(cause: unknown): TranslationKey {
+    if (cause instanceof AuthError && cause.status === 409) return 'This demo account already exists. Please sign in.'
+    if (cause instanceof AuthError && cause.status === 401) return 'Invalid email or password.'
+    if (cause instanceof AuthError && cause.status === 422) return 'Check your email and use at least 8 characters for the password.'
+    return 'Unable to connect to the authentication service.'
   }
-  return <main className="login-page"><div className="login-top"><Brand t={t}/><div className="login-controls"><ThemeSwitch dark={dark} onToggle={onToggleTheme} t={t}/><LanguageSwitch language={language} onChange={onLanguageChange}/></div><span className="login-top-tag"><span className="status-dot"/> {t('DEMO WORKSPACE')}</span></div><div className="login-layout"><section className="login-story"><div className="eyebrow"><span className="tiny-line"/> {t('KNOWLEDGE, WITHIN REACH')}</div><h1>{t('The information you need.')}<br/><em>{t('The moment you ask.')}</em></h1><p>{t('A place to explore knowledge, find answers, and spark new ideas.')}</p><div className="login-quote"><div className="quote-icon"><Sparkles size={20}/></div><div><strong>{t('Less searching. More understanding.')}</strong><span>{t('A knowledge assistant for everyday questions.')}</span></div></div></section><section className="login-panel"><div className="login-card"><span className="login-icon"><Sparkles size={21}/></span><div className="auth-mode-panel" key={mode}><div className="eyebrow">{t('START HERE')}</div><h2>{t(mode === 'setup' ? 'Set up your profile' : mode === 'signin' ? 'Welcome back' : 'Create account')}<span>.</span></h2><p>{t(mode === 'setup' ? 'Choose your display name and demo role.' : mode === 'signin' ? 'Sign in to your demo account.' : 'Create your demo account.')}</p>
-  {mode !== 'setup' ? <><div className="auth-tabs" role="group" aria-label={t('Account')}><button type="button" aria-pressed={mode === 'signin'} onClick={() => { setMode('signin'); setError(null); setPassword(''); setConfirmation('') }}>{t('Sign in')}</button><button type="button" aria-pressed={mode === 'register'} onClick={() => { setMode('register'); setError(null); setPassword(''); setConfirmation('') }}>{t('Create account')}</button></div><form onSubmit={handleAuth}><label htmlFor="auth-email">{t('Email address')}</label><Input id="auth-email" type="email" maxLength={254} value={email} onChange={event => { setEmail(event.target.value); setError(null) }} required autoFocus/><label className="auth-password-label" htmlFor="auth-password">{t('Password')}</label><div className="password-input"><Input id="auth-password" type={showPassword ? 'text' : 'password'} value={password} onChange={event => { setPassword(event.target.value); setError(null) }} autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} required/><button type="button" aria-label={t(showPassword ? 'Hide password' : 'Show password')} aria-pressed={showPassword} onClick={() => setShowPassword(value => !value)}>{showPassword ? <EyeOff size={17}/> : <Eye size={17}/>}</button></div>{mode === 'register' && <><label className="auth-password-label" htmlFor="auth-confirm">{t('Confirm password')}</label><Input id="auth-confirm" type={showPassword ? 'text' : 'password'} autoComplete="new-password" value={confirmation} onChange={event => { setConfirmation(event.target.value); setError(null) }} required/></>}<p className="password-demo-note">{t('Demo only: passwords are not saved or verified. Do not use a real password.')}</p>{error && <p className="auth-error" role="alert">{t(error)}</p>}<Button className="login-submit" type="submit">{t(mode === 'signin' ? 'Sign in' : 'Continue')} <ArrowRight size={16}/></Button></form><div className="login-social"><div className="login-social-divider"><span>{t('Or continue with')}</span></div><div className="login-social-buttons"><button type="button" disabled aria-describedby="social-auth-note"><span className="google-mark" aria-hidden="true">G</span><span>{t('Continue with Google')}</span><small>{t('Coming soon')}</small></button><button type="button" disabled aria-describedby="social-auth-note"><span className="microsoft-mark" aria-hidden="true"><i/><i/><i/><i/></span><span>{t('Continue with Microsoft')}</span><small>{t('Coming soon')}</small></button></div><p id="social-auth-note">{t('Google and Microsoft sign-in are not connected yet.')}</p></div></> : <form onSubmit={event => { event.preventDefault(); if (name.trim()) onLogin(name.trim(), role, email.trim().toLowerCase(), true) }}><label htmlFor="name">{t('Display name')}</label><Input id="name" placeholder={t('e.g. Alex Morgan')} value={name} onChange={event => setName(event.target.value)} maxLength={60} required autoFocus/><label htmlFor="demo-role" className="login-role-label">{t('Demo role')}</label><select id="demo-role" className="login-role-select" value={role} onChange={event => setRole(event.target.value as DemoRole)}><option value="employee">{t('Employee')}</option><option value="manager">{t('Manager')}</option><option value="developer">{t('Developer')}</option></select><span className="login-role-note">{t('Demo role selection only changes this interface.')}</span><Button className="login-submit" type="submit">{t('Finish setup')} <ArrowRight size={16}/></Button><button className="auth-back" type="button" onClick={() => setMode('register')}>{t('Back')}</button></form>}</div>
-  <div className="demo-note"><ShieldCheck size={17}/><span><strong>{t('Demo mode')}</strong><br/>{t('Demo only: email is stored locally and is not verified.')}</span></div></div><p className="login-footer">{t('Designed to keep knowledge within reach.')} <span className="decorative-spark"><Sparkles size={10} aria-hidden="true"/></span></p></section></div><div className="login-bottom"><span>© EKE OPS · KNOWLEDGE ASSISTANT</span><span>{t('DESIGNED FOR BETTER IDEAS')}</span></div></main>
+  async function handleAuth(event: React.FormEvent) {
+    event.preventDefault()
+    if (busy) return
+    if (mode === 'register') {
+      if (password !== confirmation) { setError('Passwords do not match.'); return }
+      if (password.length < 8) { setError('Check your email and use at least 8 characters for the password.'); return }
+      setError(null); setRegistered(false); setMode('setup'); return
+    }
+    setBusy(true); setError(null)
+    try {
+      const result = await signIn(email.trim().toLowerCase(), password)
+      setPassword(''); setConfirmation('')
+      const savedRole = readRoles()[result.user.email]
+      onLogin(result.user, result.access_token, savedRole === 'manager' || savedRole === 'developer' ? savedRole : 'employee')
+    } catch (cause) { setError(errorMessage(cause)) } finally { setBusy(false) }
+  }
+  async function handleSetup(event: React.FormEvent) {
+    event.preventDefault()
+    if (!name.trim() || busy) return
+    setBusy(true); setError(null)
+    const normalized = email.trim().toLowerCase()
+    try {
+      if (!registered) { await register(normalized, password, name.trim()); setRegistered(true) }
+      const result = await signIn(normalized, password)
+      try { localStorage.setItem(ROLE_BY_EMAIL_KEY, JSON.stringify({ ...readRoles(), [result.user.email]: role })) } catch { /* Role is an optional UI preference. */ }
+      setPassword(''); setConfirmation('')
+      onLogin(result.user, result.access_token, role)
+    } catch (cause) { setError(errorMessage(cause)) } finally { setBusy(false) }
+  }
+  async function handleRecovery(event: React.FormEvent) {
+    event.preventDefault()
+    if (busy) return
+    setError(null)
+    if (mode === 'reset') {
+      if (password !== confirmation) { setError('Passwords do not match.'); return }
+      if (password.length < 8) { setError('Check your email and use at least 8 characters for the password.'); return }
+    }
+    setBusy(true)
+    try {
+      if (mode === 'forgot') {
+        await requestPasswordReset(email.trim().toLowerCase())
+        setNotice('If the account exists, check the local API log for the reset link.')
+      } else {
+        await resetPassword(resetToken, password)
+        setResetToken(''); setPassword(''); setConfirmation(''); setMode('signin')
+        setNotice('Your password has been updated. You can sign in now.')
+      }
+    } catch (cause) {
+      setError(mode === 'reset' && cause instanceof AuthError && (cause.status === 400 || cause.status === 422) ? 'This reset link is invalid or has expired.' : 'Unable to connect to the authentication service.')
+    } finally { setBusy(false) }
+  }
+  return <main className="login-page"><div className="login-top"><Brand t={t}/><div className="login-controls"><ThemeSwitch dark={dark} onToggle={onToggleTheme} t={t}/><LanguageSwitch language={language} onChange={onLanguageChange}/></div><span className="login-top-tag"><span className="status-dot"/> {t('DEMO WORKSPACE')}</span></div><div className="login-layout"><section className="login-story"><div className="eyebrow"><span className="tiny-line"/> {t('KNOWLEDGE, WITHIN REACH')}</div><h1>{t('The information you need.')}<br/><em>{t('The moment you ask.')}</em></h1><p>{t('A place to explore knowledge, find answers, and spark new ideas.')}</p><div className="login-quote"><div className="quote-icon"><Sparkles size={20}/></div><div><strong>{t('Less searching. More understanding.')}</strong><span>{t('A knowledge assistant for everyday questions.')}</span></div></div></section><section className="login-panel"><div className="login-card"><span className="login-icon"><Sparkles size={21}/></span><div className="auth-mode-panel" key={mode}><div className="eyebrow">{t('START HERE')}</div><h2>{t(mode === 'forgot' ? 'Forgot password' : mode === 'reset' ? 'Reset password' : mode === 'setup' ? 'Set up your profile' : mode === 'signin' ? 'Welcome back' : 'Create account')}<span>.</span></h2><p>{t(mode === 'forgot' ? 'Enter your email to request a reset link.' : mode === 'reset' ? 'Choose a new password for your account.' : mode === 'setup' ? 'Choose your display name and demo role.' : mode === 'signin' ? 'Sign in to your demo account.' : 'Create your demo account.')}</p>
+  {notice && <p className="auth-notice" role="status">{t(notice)}</p>}{mode === 'forgot' || mode === 'reset' ? <form onSubmit={handleRecovery}>{mode === 'forgot' ? <><label htmlFor="reset-email">{t('Email address')}</label><Input id="reset-email" type="email" maxLength={254} value={email} onChange={event => setEmail(event.target.value)} required autoFocus/></> : <><label htmlFor="reset-password">{t('New password')}</label><Input id="reset-password" type="password" autoComplete="new-password" value={password} onChange={event => setPassword(event.target.value)} minLength={8} maxLength={128} required autoFocus/><label className="auth-password-label" htmlFor="reset-confirm">{t('Confirm password')}</label><Input id="reset-confirm" type="password" autoComplete="new-password" value={confirmation} onChange={event => setConfirmation(event.target.value)} required/></>}{error && <p className="auth-error" role="alert">{t(error)}</p>}<Button className="login-submit" type="submit" disabled={busy}>{t(mode === 'forgot' ? 'Request reset link' : 'Save new password')} <ArrowRight size={16}/></Button><button className="auth-back" type="button" onClick={() => { setMode('signin'); setNotice(null); setError(null); setPassword(''); setConfirmation(''); setResetToken('') }}>{t('Back to sign in')}</button></form> : mode !== 'setup' ? <><div className="auth-tabs" role="group" aria-label={t('Account')}><button type="button" aria-pressed={mode === 'signin'} onClick={() => { setMode('signin'); setError(null); setPassword(''); setConfirmation('') }}>{t('Sign in')}</button><button type="button" aria-pressed={mode === 'register'} onClick={() => { setMode('register'); setError(null); setPassword(''); setConfirmation('') }}>{t('Create account')}</button></div><form onSubmit={handleAuth}><label htmlFor="auth-email">{t('Email address')}</label><Input id="auth-email" type="email" maxLength={254} value={email} onChange={event => { setEmail(event.target.value); setError(null) }} required/><label className="auth-password-label" htmlFor="auth-password">{t('Password')}</label><div className="password-input"><Input id="auth-password" type={showPassword ? 'text' : 'password'} value={password} onChange={event => { setPassword(event.target.value); setError(null) }} autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} required/><button type="button" aria-label={t(showPassword ? 'Hide password' : 'Show password')} aria-pressed={showPassword} onClick={() => setShowPassword(value => !value)}>{showPassword ? <EyeOff size={17}/> : <Eye size={17}/>}</button></div>{mode === 'register' && <><label className="auth-password-label" htmlFor="auth-confirm">{t('Confirm password')}</label><Input id="auth-confirm" type={showPassword ? 'text' : 'password'} autoComplete="new-password" value={confirmation} onChange={event => { setConfirmation(event.target.value); setError(null) }} required/></>}{mode === 'signin' && <button className="forgot-password-link" type="button" onClick={() => { setMode('forgot'); setError(null); setNotice(null); setPassword(''); setConfirmation('') }}>{t('Forgot password?')}</button>}<p className="password-demo-note">{t('Demo account: use a password of at least 8 characters.')}</p>{error && <p className="auth-error" role="alert">{t(error)}</p>}<Button className="login-submit" type="submit" disabled={busy}>{t(mode === 'signin' ? 'Sign in' : 'Continue')} <ArrowRight size={16}/></Button></form><div className="login-social"><div className="login-social-divider"><span>{t('Or continue with')}</span></div><div className="login-social-buttons"><button type="button" disabled aria-describedby="social-auth-note"><span className="google-mark" aria-hidden="true">G</span><span>{t('Continue with Google')}</span><small>{t('Coming soon')}</small></button><button type="button" disabled aria-describedby="social-auth-note"><span className="microsoft-mark" aria-hidden="true"><i/><i/><i/><i/></span><span>{t('Continue with Microsoft')}</span><small>{t('Coming soon')}</small></button></div><p id="social-auth-note">{t('Google and Microsoft sign-in are not connected yet.')}</p></div></> : <form onSubmit={handleSetup}><label htmlFor="name">{t('Display name')}</label><Input id="name" placeholder={t('e.g. Alex Morgan')} value={name} onChange={event => setName(event.target.value)} maxLength={60} required autoFocus/><label htmlFor="demo-role" className="login-role-label">{t('Demo role')}</label><select id="demo-role" className="login-role-select" value={role} onChange={event => setRole(event.target.value as DemoRole)}><option value="employee">{t('Employee')}</option><option value="manager">{t('Manager')}</option><option value="developer">{t('Developer')}</option></select><span className="login-role-note">{t('Demo role selection only changes this interface.')}</span>{error && <p className="auth-error" role="alert">{t(error)}</p>}<Button className="login-submit" type="submit" disabled={busy}>{t('Finish setup')} <ArrowRight size={16}/></Button><button className="auth-back" type="button" onClick={() => setMode('register')}>{t('Back')}</button></form>}</div>
+  <div className="demo-note"><ShieldCheck size={17}/><span><strong>{t('Demo mode')}</strong><br/>{t('Demo accounts are stored on the server; email is not verified.')}</span></div></div><p className="login-footer">{t('Designed to keep knowledge within reach.')} <span className="decorative-spark"><Sparkles size={10} aria-hidden="true"/></span></p></section></div><div className="login-bottom"><span>© EKE OPS · KNOWLEDGE ASSISTANT</span><span>{t('DESIGNED FOR BETTER IDEAS')}</span></div></main>
 }
 
 export function App() {
+  const [recoveryKey, setRecoveryKey] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('reset-password') || '')
+  const recoveryMode = !!recoveryKey
+  useEffect(() => {
+    function openResetLink() {
+      const token = new URLSearchParams(window.location.hash.slice(1)).get('reset-password')
+      if (token) setRecoveryKey(token)
+    }
+    window.addEventListener('hashchange', openResetLink)
+    return () => window.removeEventListener('hashchange', openResetLink)
+  }, [])
   const [dark, setDark] = useState(() => { try { return localStorage.getItem('eke-theme') === 'dark' } catch { return false } })
   useEffect(() => { document.documentElement.classList.toggle('dark', dark); try { localStorage.setItem('eke-theme', dark ? 'dark' : 'light') } catch { /* Theme still works for this session. */ } }, [dark])
   const toggleTheme = () => {
@@ -82,7 +146,17 @@ export function App() {
   const t: Translator = key => translate(language, key)
   useEffect(() => { document.documentElement.lang = language; try { localStorage.setItem(LANGUAGE_KEY, language) } catch { /* Language still works for this session. */ } }, [language])
   const [role, setRole] = useState<DemoRole>(() => { try { const value = localStorage.getItem(ROLE_KEY); return value === 'manager' || value === 'developer' ? value : 'employee' } catch { return 'employee' } })
-  const [user, setUser] = useState(() => { try { return localStorage.getItem(SESSION_KEY) || '' } catch { return '' } })
+  const [user, setUser] = useState('')
+  const [restoring, setRestoring] = useState(() => !recoveryMode && !!sessionStorage.getItem(TOKEN_KEY))
+  const [sessionError, setSessionError] = useState(false)
+  useEffect(() => {
+    if (recoveryMode) return
+    const token = sessionStorage.getItem(TOKEN_KEY)
+    if (!token) return
+    let active = true
+    currentAccount(token).then(account => { if (active) { setUser(account.display_name); setPage(localStorage.getItem(ROLE_KEY) === 'manager' || localStorage.getItem(ROLE_KEY) === 'developer' ? 'dashboard' : 'chat') } }).catch(cause => { if (!active) return; if (cause instanceof AuthError && cause.status === 401) sessionStorage.removeItem(TOKEN_KEY); else setSessionError(true) }).finally(() => { if (active) setRestoring(false) })
+    return () => { active = false }
+  }, [])
   const [chats, setChats] = useState<Conversation[]>(() => readConversations())
   const [page, setPage] = useState<'chat' | 'documents' | 'dashboard' | 'work'>(() => { try { const value = localStorage.getItem(ROLE_KEY); return localStorage.getItem(SESSION_KEY) && (value === 'manager' || value === 'developer') ? 'dashboard' : 'chat' } catch { return 'chat' } })
   const [workView, setWorkView] = useState<WorkView>('tasks')
@@ -158,11 +232,20 @@ export function App() {
     const name = draftName.trim()
     if (!name) { setNameError(true); return }
     const details = { jobTitle: draftProfile.jobTitle.trim(), department: draftProfile.department.trim(), bio: draftProfile.bio.trim() }
-    try { localStorage.setItem(SESSION_KEY, name); localStorage.setItem(PROFILE_KEY, JSON.stringify(details)); const email = localStorage.getItem(ACCOUNT_EMAIL_KEY); if (email) { const accounts = readAccounts(); if (accounts[email]) { accounts[email] = { ...accounts[email], name }; localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts)) } } } catch { setStorageError(true) }
+    try { localStorage.setItem(SESSION_KEY, name); localStorage.setItem(PROFILE_KEY, JSON.stringify(details)) } catch { setStorageError(true) }
     setUser(name); setProfile(details); setSettingsOpen(false)
   }
-  function login(name: string, selectedRole: DemoRole, email: string, register: boolean) { try { if (register) localStorage.setItem(ACCOUNTS_KEY, JSON.stringify({ ...readAccounts(), [email]: { name, role: selectedRole } })); localStorage.setItem(ACCOUNT_EMAIL_KEY, email); localStorage.setItem(SESSION_KEY, name); localStorage.setItem(ROLE_KEY, selectedRole) } catch { setStorageError(true); return }; setRole(selectedRole); setUser(name); setPage(selectedRole === 'employee' ? 'chat' : 'dashboard') }
-  function logout() { setSettingsOpen(false); try { localStorage.removeItem(SESSION_KEY); localStorage.removeItem(ROLE_KEY); localStorage.removeItem(ACCOUNT_EMAIL_KEY) } catch { setStorageError(true) }; setUser(''); setActiveId(null); setSidebarOpen(false) }
+  function login(account: Account, token: string, selectedRole: DemoRole) {
+    try { sessionStorage.setItem(TOKEN_KEY, token); localStorage.setItem(ACCOUNT_EMAIL_KEY, account.email); localStorage.setItem(SESSION_KEY, account.display_name); localStorage.setItem(ROLE_KEY, selectedRole) } catch { setStorageError(true); return }
+    setRecoveryKey(''); setRole(selectedRole); setUser(account.display_name); setPage(selectedRole === 'employee' ? 'chat' : 'dashboard')
+  }
+  async function logout() {
+    const token = sessionStorage.getItem(TOKEN_KEY)
+    try { if (token) await signOut(token) } catch (cause) { if (!(cause instanceof AuthError && cause.status === 401)) { setSessionError(true); return } }
+    setSettingsOpen(false)
+    try { sessionStorage.removeItem(TOKEN_KEY); localStorage.removeItem(SESSION_KEY); localStorage.removeItem(ROLE_KEY); localStorage.removeItem(ACCOUNT_EMAIL_KEY) } catch { setStorageError(true) }
+    setSessionError(false); setUser(''); setActiveId(null); setSidebarOpen(false)
+  }
   function createChat() { setPage('chat'); setActiveId(null); setInput(''); setSidebarOpen(false) }
   function deleteConversation(id: string) { setChats(previous => previous.filter(chat => chat.id !== id)); if (activeId === id) { setActiveId(null); setInput('') } }
   function send(text: string) {
@@ -173,8 +256,10 @@ export function App() {
     setChats(previous => [updated, ...previous.filter(chat => chat.id !== current.id)])
     setActiveId(current.id); setInput('')
   }
-  if (!user) return <Login onLogin={login} t={t} language={language} onLanguageChange={setLanguage} dark={dark} onToggleTheme={toggleTheme}/>
-  return <div className="app-shell">
+  if (restoring) return <p role="status">{t('Checking your session...')}</p>
+  if (sessionError && !user) return <main><p role="alert">{t('Unable to connect to the authentication service.')}</p><button onClick={() => window.location.reload()}>{t('Try again')}</button></main>
+  if (!user || recoveryMode) return <Login key={recoveryKey || 'signin'} onLogin={login} t={t} language={language} onLanguageChange={setLanguage} dark={dark} onToggleTheme={toggleTheme}/>
+  return <div className="app-shell">{sessionError && <p role="alert">{t('Unable to sign out. Please try again.')}</p>}
     {settingsOpen && <div className="help-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setSettingsOpen(false) }}>
       <section ref={settingsDialogRef} className="help-dialog settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title" aria-describedby="settings-intro">
         <header className="settings-header"><div><h2 id="settings-title">{t('Account settings')}</h2><p id="settings-intro">{t('Manage your demo profile and preferences.')}</p></div><button ref={settingsCloseRef} className="help-close" type="button" aria-label={t('Close settings')} onClick={() => setSettingsOpen(false)}><X size={18}/></button></header>
@@ -190,7 +275,7 @@ export function App() {
         <div className="help-items"><div><MessageSquare size={18}/><span>{t('Ask a question or choose a suggestion to start a conversation.')}</span></div><div><BookOpen size={18}/><span>{t('Your conversations are saved in this browser.')}</span></div><div><ShieldCheck size={18}/><span>{t('This demo uses sample replies and is not connected to AI or enterprise data.')}</span></div></div>
       </section>
     </div>}
-    <header className="app-header"><div className="header-brand"><Brand t={t}/></div><button className="menu-toggle has-tooltip" data-tooltip={t('Open the navigation menu')} aria-label={t('Open menu')} onClick={() => setSidebarOpen(true)}><Menu size={21}/></button><div className="breadcrumb"><span className="has-tooltip" tabIndex={0} data-tooltip={t('Current workspace')}>{t('WORKSPACE')}</span><span className="breadcrumb-slash">/</span><strong className="has-tooltip" tabIndex={0} data-tooltip={t('Open the knowledge assistant')}>{t(page === 'chat' ? 'Knowledge assistant' : page === 'documents' ? 'Document management' : page === 'work' ? 'Work management' : dashboardContent[role].title)}</strong></div><div className="header-right"><ThemeSwitch dark={dark} onToggle={toggleTheme} t={t}/><LanguageSwitch language={language} onChange={setLanguage}/><span className="demo-badge has-tooltip tooltip-right" tabIndex={0} data-tooltip={t('Demo mode: no real authentication or AI')}><span className="status-dot"/> {t('Demo mode')}</span><span className="header-divider"/><button type="button" ref={helpButtonRef} className="header-help has-tooltip tooltip-right" aria-label={t('Help')} data-tooltip={t('Help')} onClick={() => setHelpOpen(true)}><CircleHelp size={18}/></button><div className="avatar avatar-small has-tooltip tooltip-right" tabIndex={0} aria-label={t('Your demo profile')} data-tooltip={t('Your demo profile')}>{user.charAt(0).toLocaleUpperCase('en')}</div></div></header>
+    <header className="app-header"><div className="header-brand"><Brand t={t}/></div><button className="menu-toggle has-tooltip" data-tooltip={t('Open the navigation menu')} aria-label={t('Open menu')} onClick={() => setSidebarOpen(true)}><Menu size={21}/></button><div className="breadcrumb"><span className="has-tooltip" tabIndex={0} data-tooltip={t('Current workspace')}>{t('WORKSPACE')}</span><span className="breadcrumb-slash">/</span><strong className="has-tooltip" tabIndex={0} data-tooltip={t('Open the knowledge assistant')}>{t(page === 'chat' ? 'Knowledge assistant' : page === 'documents' ? 'Document management' : page === 'work' ? 'Work management' : dashboardContent[role].title)}</strong></div><div className="header-right"><ThemeSwitch dark={dark} onToggle={toggleTheme} t={t}/><LanguageSwitch language={language} onChange={setLanguage}/><span className="demo-badge has-tooltip tooltip-right" tabIndex={0} data-tooltip={t('Demo mode: sample data and responses')}><span className="status-dot"/> {t('Demo mode')}</span><span className="header-divider"/><button type="button" ref={helpButtonRef} className="header-help has-tooltip tooltip-right" aria-label={t('Help')} data-tooltip={t('Help')} onClick={() => setHelpOpen(true)}><CircleHelp size={18}/></button><div className="avatar avatar-small has-tooltip tooltip-right" tabIndex={0} aria-label={t('Your demo profile')} data-tooltip={t('Your demo profile')}>{user.charAt(0).toLocaleUpperCase('en')}</div></div></header>
     <nav style={{ '--rail-width': `${railDragWidth ?? railWidth}px` } as React.CSSProperties} className={'feature-rail '+ ((railDragWidth ?? railWidth) > 130 ? 'feature-rail-expanded ' : '') + (railDragWidth !== null ? 'feature-rail-resizing' : '')} aria-label={t('Main navigation')}>
       <button type="button" className={'feature-button has-tooltip ' + (page === 'dashboard' ? 'feature-active' : '')} data-tooltip={t('Role dashboard')} aria-label={t('Role dashboard')} aria-current={page === 'dashboard' ? 'page' : undefined} onClick={() => { setPage('dashboard'); setSidebarOpen(false) }}><LayoutDashboard size={20}/><span>{t('Role dashboard')}</span></button>
       <button type="button" className={'feature-button has-tooltip ' + (page === 'chat' ? 'feature-active' : '')} data-tooltip={t('Chat')} aria-label={t('Chat')} aria-current={page === 'chat' ? 'page' : undefined} onClick={() => { setPage('chat'); setSidebarOpen(false) }}><MessageSquare size={20}/><span>{t('Chat')}</span></button>

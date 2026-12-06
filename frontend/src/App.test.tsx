@@ -1,22 +1,56 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, it } from 'vitest'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { cleanup, render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { App } from './App'
 
-beforeEach(() => localStorage.clear())
-afterEach(cleanup)
+beforeEach(() => {
+  localStorage.clear(); sessionStorage.clear()
+  window.history.replaceState(null, '', '/')
+  const accounts = new Map<string, { email: string; display_name: string; id: string; password: string }>()
+  vi.stubGlobal('fetch', vi.fn(async (url: string, options: RequestInit = {}) => {
+    const body = options.body ? JSON.parse(options.body as string) : {}
+    if (url === '/api/auth/register') {
+      const account = { id: 'account', email: body.email, display_name: body.display_name, password: body.password }
+      accounts.set(body.email, account)
+      return { ok: true, status: 201, json: async () => account }
+    }
+    if (url === '/api/auth/login') {
+      const account = accounts.get(body.email)
+      if (!account || account.password !== body.password) return { ok: false, status: 401 }
+      return { ok: true, status: 200, json: async () => ({ access_token: 'test-token', user: account }) }
+    }
+    if (url === '/api/auth/me') return { ok: true, status: 200, json: async () => ({ id: 'account', email: 'test@example.com', display_name: localStorage.getItem('eke-ops-demo-session-v1') || 'Minh' }) }
+    if (url === '/api/auth/logout') return { ok: true, status: 204 }
+    if (url === '/api/auth/forgot-password') return { ok: true, status: 202, json: async () => ({ detail: 'issued' }) }
+    if (url === '/api/auth/reset-password') return { ok: true, status: 200, json: async () => ({ detail: 'updated' }) }
+    throw new Error(`Unexpected request ${url}`)
+  }))
+})
+afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+async function renderApp() {
+  const view = render(<App />)
+  await waitFor(() => expect(screen.queryByText('Checking your session...')).toBeNull())
+  return view
+}
+function seedSession() {
+  localStorage.setItem('eke-ops-demo-session-v1', 'Minh')
+  sessionStorage.setItem('eke-ops-access-token-v1', 'test-token')
+}
 
 it('logs in, chats, creates and reopens a conversation, then logs out', async () => {
   const user = userEvent.setup()
-  render(<App />)
+  await renderApp()
   await user.click(screen.getByRole('button', { name: 'Create account' }))
   await user.type(screen.getByLabelText('Email address'), 'minh@example.com')
-  await user.type(screen.getByLabelText('Password', { exact: true }), 'example')
-  if (screen.queryByLabelText('Confirm password')) await user.type(screen.getByLabelText('Confirm password'), 'example')
+  await user.type(screen.getByLabelText('Password', { exact: true }), 'example-pass')
+  if (screen.queryByLabelText('Confirm password')) await user.type(screen.getByLabelText('Confirm password'), 'example-pass')
   await user.click(screen.getByRole('button', { name: 'Continue' }))
   await user.type(screen.getByLabelText('Display name'), 'Minh')
   await user.click(screen.getByRole('button', { name: 'Finish setup' }))
+  expect(vi.mocked(fetch).mock.calls.map(call => call[0])).toContain('/api/auth/register')
+  expect(vi.mocked(fetch).mock.calls.map(call => call[0])).toContain('/api/auth/login')
+  expect(sessionStorage.getItem('eke-ops-access-token-v1')).toBe('test-token')
   expect(screen.getByText(/Hello, Minh/)).toBeTruthy()
   await user.type(screen.getByLabelText('Enter your question'), 'Project Atlas{enter}')
   expect(screen.getByText(/Atlas is a fictional project/)).toBeTruthy()
@@ -25,6 +59,8 @@ it('logs in, chats, creates and reopens a conversation, then logs out', async ()
   await user.click(screen.getByRole('button', { name: 'Project Atlas' }))
   expect(screen.getByText(/Atlas is a fictional project/)).toBeTruthy()
   await user.click(screen.getByRole('button', { name: 'Sign out' }))
+  expect(vi.mocked(fetch).mock.calls.map(call => call[0])).toContain('/api/auth/logout')
+  expect(sessionStorage.getItem('eke-ops-access-token-v1')).toBeNull()
   expect(screen.getByLabelText('Email address')).toBeTruthy()
   expect(localStorage.getItem('eke-ops-demo-session-v1')).toBeNull()
   expect(localStorage.getItem('eke-ops-demo-chats-v1')).toContain('Project Atlas')
@@ -32,21 +68,21 @@ it('logs in, chats, creates and reopens a conversation, then logs out', async ()
 
 it('switches language and remembers it after remount', async () => {
   const user = userEvent.setup()
-  const view = render(<App />)
+  const view = await renderApp()
   await user.click(screen.getByRole('button', { name: 'VI' }))
   expect(screen.getByLabelText('Địa chỉ email')).toBeTruthy()
   expect(document.documentElement.lang).toBe('vi')
   await user.click(screen.getByRole('button', { name: 'Đăng ký' }))
   await user.type(screen.getByLabelText('Địa chỉ email'), 'an@example.com')
-  await user.type(screen.getByLabelText('Mật khẩu', { exact: true }), 'example')
-  if (screen.queryByLabelText('Xác nhận mật khẩu')) await user.type(screen.getByLabelText('Xác nhận mật khẩu'), 'example')
+  await user.type(screen.getByLabelText('Mật khẩu', { exact: true }), 'example-pass')
+  if (screen.queryByLabelText('Xác nhận mật khẩu')) await user.type(screen.getByLabelText('Xác nhận mật khẩu'), 'example-pass')
   await user.click(screen.getByRole('button', { name: 'Tiếp tục' }))
   await user.type(screen.getByLabelText('Tên hiển thị'), 'An')
   await user.click(screen.getByRole('button', { name: 'Hoàn tất thiết lập' }))
   await user.click(screen.getByRole('button', { name: 'Tóm tắt dự án Atlas' }))
   expect(screen.getByText(/Câu trả lời minh họa: Atlas/)).toBeTruthy()
   view.unmount()
-  render(<App />)
+  await renderApp()
   expect(screen.getByRole('button', { name: 'Cuộc trò chuyện mới' })).toBeTruthy()
   expect(localStorage.getItem('eke-ops-language-v1')).toBe('vi')
   await user.click(screen.getByRole('button', { name: 'EN' }))
@@ -54,9 +90,9 @@ it('switches language and remembers it after remount', async () => {
 })
 
 it('opens help and closes it with Escape, returning focus', async () => {
-  localStorage.setItem('eke-ops-demo-session-v1', 'Minh')
+  seedSession()
   const user = userEvent.setup()
-  render(<App />)
+  await renderApp()
   const help = screen.getByRole('button', { name: 'Help' })
   await user.click(help)
   expect(screen.getByRole('dialog', { name: 'About this demo' })).toBeTruthy()
@@ -66,9 +102,9 @@ it('opens help and closes it with Escape, returning focus', async () => {
 })
 
 it('updates demo account settings and restores focus', async () => {
-  localStorage.setItem('eke-ops-demo-session-v1', 'Minh')
+  seedSession()
   const user = userEvent.setup()
-  render(<App />)
+  await renderApp()
   const settings = screen.getByRole('button', { name: 'Account settings' })
   await user.click(settings)
   const input = screen.getByLabelText('Display name')
@@ -84,24 +120,24 @@ it('updates demo account settings and restores focus', async () => {
 })
 
 it('shows a chart with accessible sample data and retains it in history', async () => {
-  localStorage.setItem('eke-ops-demo-session-v1', 'Minh')
+  seedSession()
   const user = userEvent.setup()
-  const view = render(<App />)
+  const view = await renderApp()
   await user.click(screen.getByRole('button', { name: 'Show documents by department' }))
   expect(screen.getByRole('figure', { name: 'Documents by department' })).toBeTruthy()
   await user.click(screen.getByText('Chart data'))
   expect(screen.getByText('Engineering')).toBeTruthy()
   expect(screen.getByText('24')).toBeTruthy()
   view.unmount()
-  render(<App />)
+  await renderApp()
   await user.click(within(screen.getByRole('navigation', { name: 'Conversation history' })).getByRole('button', { name: 'Show documents by department' }))
   expect(screen.getByRole('figure', { name: 'Documents by department' })).toBeTruthy()
 })
 
 it('resizes and collapses the sidebar and remembers both preferences', async () => {
-  localStorage.setItem('eke-ops-demo-session-v1', 'Minh')
+  seedSession()
   const user = userEvent.setup()
-  const view = render(<App />)
+  const view = await renderApp()
   const handle = screen.getByRole('separator', { name: 'Resize sidebar' })
   handle.focus()
   await user.keyboard('{ArrowRight}{ArrowRight}')
@@ -110,7 +146,7 @@ it('resizes and collapses the sidebar and remembers both preferences', async () 
   expect(handle.getAttribute('aria-valuenow')).toBe('64')
   expect(screen.getByRole('button', { name: 'New conversation' })).toBeTruthy()
   view.unmount()
-  render(<App />)
+  await renderApp()
   const restored = screen.getByRole('separator', { name: 'Resize sidebar' })
   expect(restored.getAttribute('aria-valuenow')).toBe('64')
   restored.focus()
@@ -119,9 +155,9 @@ it('resizes and collapses the sidebar and remembers both preferences', async () 
 })
 
 it('deletes only the selected conversation and clears the current view', async () => {
-  localStorage.setItem('eke-ops-demo-session-v1', 'Minh')
+  seedSession()
   const user = userEvent.setup()
-  const view = render(<App />)
+  const view = await renderApp()
   await user.type(screen.getByLabelText('Enter your question'), 'First question{enter}')
   await user.click(screen.getByRole('button', { name: 'New conversation' }))
   await user.type(screen.getByLabelText('Enter your question'), 'Second question{enter}')
@@ -130,15 +166,15 @@ it('deletes only the selected conversation and clears the current view', async (
   expect(screen.queryByRole('button', { name: 'Second question' })).toBeNull()
   expect(screen.getByRole('button', { name: 'First question' })).toBeTruthy()
   view.unmount()
-  render(<App />)
+  await renderApp()
   expect(screen.queryByRole('button', { name: 'Delete conversation: Second question' })).toBeNull()
   expect(screen.getByRole('button', { name: 'First question' })).toBeTruthy()
 })
 
 it('navigates between chat and the document placeholder without losing the conversation', async () => {
-  localStorage.setItem('eke-ops-demo-session-v1', 'Minh')
+  seedSession()
   const user = userEvent.setup()
-  render(<App />)
+  await renderApp()
   await user.type(screen.getByLabelText('Enter your question'), 'Atlas{enter}')
   await user.click(screen.getByRole('button', { name: 'Document management' }))
   expect(screen.getByRole('heading', { name: 'Documents are not connected yet' })).toBeTruthy()
@@ -148,32 +184,32 @@ it('navigates between chat and the document placeholder without losing the conve
 })
 
 it('expands and remembers the main navigation width', async () => {
-  localStorage.setItem('eke-ops-demo-session-v1', 'Minh')
+  seedSession()
   const user = userEvent.setup()
-  const view = render(<App />)
+  const view = await renderApp()
   const handle = screen.getByRole('separator', { name: 'Resize navigation' })
   handle.focus()
   await user.keyboard('{ArrowRight}{ArrowRight}')
   expect(handle.getAttribute('aria-valuenow')).toBe('190')
   expect(screen.getByRole('navigation', { name: 'Main navigation' }).className).toContain('feature-rail-expanded')
   view.unmount()
-  render(<App />)
+  await renderApp()
   expect(screen.getByRole('separator', { name: 'Resize navigation' }).getAttribute('aria-valuenow')).toBe('190')
 })
 
 it('switches dark mode and restores the preference after reload', async () => {
   const user = userEvent.setup()
-  const view = render(<App />)
+  const view = await renderApp()
   await user.click(screen.getByRole('button', { name: 'Switch to dark mode' }))
   expect(document.documentElement.classList.contains('dark')).toBe(true)
   expect(localStorage.getItem('eke-theme')).toBe('dark')
   view.unmount()
-  render(<App />)
+  await renderApp()
   expect(screen.getByRole('button', { name: 'Switch to light mode' })).toBeTruthy()
   await user.click(screen.getByRole('button', { name: 'Create account' }))
   await user.type(screen.getByLabelText('Email address'), 'minh@example.com')
-  await user.type(screen.getByLabelText('Password', { exact: true }), 'example')
-  if (screen.queryByLabelText('Confirm password')) await user.type(screen.getByLabelText('Confirm password'), 'example')
+  await user.type(screen.getByLabelText('Password', { exact: true }), 'example-pass')
+  if (screen.queryByLabelText('Confirm password')) await user.type(screen.getByLabelText('Confirm password'), 'example-pass')
   await user.click(screen.getByRole('button', { name: 'Continue' }))
   await user.type(screen.getByLabelText('Display name'), 'Minh')
   await user.click(screen.getByRole('button', { name: 'Finish setup' }))
@@ -183,9 +219,9 @@ it('switches dark mode and restores the preference after reload', async () => {
 })
 
 it('shows the document sidebar instead of chat history when navigating to documents', async () => {
-  localStorage.setItem('eke-ops-demo-session-v1', 'Minh')
+  seedSession()
   const user = userEvent.setup()
-  render(<App />)
+  await renderApp()
   await user.type(screen.getByLabelText('Enter your question'), 'A conversation{enter}')
   await user.click(screen.getByRole('button', { name: 'Document management' }))
   expect(screen.queryByRole('button', { name: 'New conversation' })).toBeNull()
@@ -197,9 +233,9 @@ it('shows the document sidebar instead of chat history when navigating to docume
 })
 
 it('switches settings sections while preserving unsaved profile input', async () => {
-  localStorage.setItem('eke-ops-demo-session-v1', 'Minh')
+  seedSession()
   const user = userEvent.setup()
-  render(<App />)
+  await renderApp()
   await user.click(screen.getByRole('button', { name: 'Account settings' }))
   const dialog = screen.getByRole('dialog', { name: 'Account settings' })
   await user.clear(within(dialog).getByLabelText('Display name'))
@@ -212,9 +248,9 @@ it('switches settings sections while preserving unsaved profile input', async ()
 })
 
 it('saves optional profile details locally and restores them', async () => {
-  localStorage.setItem('eke-ops-demo-session-v1', 'Minh')
+  seedSession()
   const user = userEvent.setup()
-  const view = render(<App />)
+  const view = await renderApp()
   await user.click(screen.getByRole('button', { name: 'Account settings' }))
   await user.type(screen.getByLabelText(/Job title/), 'Engineer')
   await user.type(screen.getByLabelText(/Department/), 'Platform')
@@ -222,7 +258,7 @@ it('saves optional profile details locally and restores them', async () => {
   await user.click(screen.getByRole('button', { name: 'Save changes' }))
   expect(JSON.parse(localStorage.getItem('eke-ops-demo-profile-v1')!)).toEqual({ jobTitle: 'Engineer', department: 'Platform', bio: 'Hello there' })
   view.unmount()
-  render(<App />)
+  await renderApp()
   await user.click(screen.getByRole('button', { name: 'Account settings' }))
   expect((screen.getByLabelText(/Job title/) as HTMLInputElement).value).toBe('Engineer')
   expect((screen.getByLabelText(/Department/) as HTMLInputElement).value).toBe('Platform')
@@ -234,11 +270,11 @@ it.each([
   ['developer', 'Developer workspace', 'API requests'],
 ])('shows the %s demo workspace on login and restores it', async (role, heading, metric) => {
   const user = userEvent.setup()
-  const view = render(<App />)
+  const view = await renderApp()
   await user.click(screen.getByRole('button', { name: 'Create account' }))
   await user.type(screen.getByLabelText('Email address'), 'demo@example.com')
-  await user.type(screen.getByLabelText('Password', { exact: true }), 'example')
-  if (screen.queryByLabelText('Confirm password')) await user.type(screen.getByLabelText('Confirm password'), 'example')
+  await user.type(screen.getByLabelText('Password', { exact: true }), 'example-pass')
+  if (screen.queryByLabelText('Confirm password')) await user.type(screen.getByLabelText('Confirm password'), 'example-pass')
   await user.click(screen.getByRole('button', { name: 'Continue' }))
   await user.type(screen.getByLabelText('Display name'), 'Demo user')
   await user.selectOptions(screen.getByLabelText('Demo role'), role)
@@ -251,14 +287,14 @@ it.each([
   await user.click(screen.getByRole('button', { name: 'Role dashboard' }))
   expect(screen.getByRole('heading', { name: heading })).toBeTruthy()
   view.unmount()
-  render(<App />)
+  await renderApp()
   expect(screen.getByRole('heading', { name: heading })).toBeTruthy()
 })
 
 it('shows an employee dashboard and navigates via quick actions', async () => {
-  localStorage.setItem('eke-ops-demo-session-v1', 'Minh')
+  seedSession()
   const user = userEvent.setup()
-  render(<App />)
+  await renderApp()
   await user.click(screen.getByRole('button', { name: 'Role dashboard' }))
   expect(screen.getByRole('heading', { name: 'Employee workspace' })).toBeTruthy()
   expect(screen.getByText('Questions asked')).toBeTruthy()
@@ -267,8 +303,8 @@ it('shows an employee dashboard and navigates via quick actions', async () => {
   expect(screen.getByRole('heading', { name: 'Documents are not connected yet' })).toBeTruthy()
 })
 
-it('shows unavailable Google and Microsoft sign-in options', () => {
-  render(<App />)
+it('shows unavailable Google and Microsoft sign-in options', async () => {
+  await renderApp()
   expect((screen.getByRole('button', { name: /Continue with Google/ }) as HTMLButtonElement).disabled).toBe(true)
   expect((screen.getByRole('button', { name: /Continue with Microsoft/ }) as HTMLButtonElement).disabled).toBe(true)
   expect(screen.getByText('Google and Microsoft sign-in are not connected yet.')).toBeTruthy()
@@ -276,11 +312,11 @@ it('shows unavailable Google and Microsoft sign-in options', () => {
 
 it('registers and signs back in using the locally stored demo role', async () => {
   const user = userEvent.setup()
-  render(<App />)
+  await renderApp()
   await user.click(screen.getByRole('button', { name: 'Create account' }))
   await user.type(screen.getByLabelText('Email address'), 'manager@example.com')
-  await user.type(screen.getByLabelText('Password', { exact: true }), 'example')
-  if (screen.queryByLabelText('Confirm password')) await user.type(screen.getByLabelText('Confirm password'), 'example')
+  await user.type(screen.getByLabelText('Password', { exact: true }), 'example-pass')
+  if (screen.queryByLabelText('Confirm password')) await user.type(screen.getByLabelText('Confirm password'), 'example-pass')
   await user.click(screen.getByRole('button', { name: 'Continue' }))
   await user.type(screen.getByLabelText('Display name'), 'Morgan')
   await user.selectOptions(screen.getByLabelText('Demo role'), 'manager')
@@ -288,8 +324,8 @@ it('registers and signs back in using the locally stored demo role', async () =>
   expect(screen.getByRole('heading', { name: 'Manager workspace' })).toBeTruthy()
   await user.click(screen.getByRole('button', { name: 'Sign out' }))
   await user.type(screen.getByLabelText('Email address'), 'manager@example.com')
-  await user.type(screen.getByLabelText('Password', { exact: true }), 'example')
-  if (screen.queryByLabelText('Confirm password')) await user.type(screen.getByLabelText('Confirm password'), 'example')
+  await user.type(screen.getByLabelText('Password', { exact: true }), 'example-pass')
+  if (screen.queryByLabelText('Confirm password')) await user.type(screen.getByLabelText('Confirm password'), 'example-pass')
   const form = screen.getByLabelText('Email address').closest('form')!
   await user.click(within(form).getByRole('button', { name: 'Sign in' }))
   expect(screen.getByRole('heading', { name: 'Manager workspace' })).toBeTruthy()
@@ -297,7 +333,7 @@ it('registers and signs back in using the locally stored demo role', async () =>
 
 it('checks password confirmation in the demo form and does not store passwords', async () => {
   const user = userEvent.setup()
-  render(<App />)
+  await renderApp()
   await user.click(screen.getByRole('button', { name: 'Create account' }))
   await user.type(screen.getByLabelText('Email address'), 'test@example.com')
   await user.type(screen.getByLabelText('Password', { exact: true }), 'fake-one')
@@ -309,10 +345,72 @@ it('checks password confirmation in the demo form and does not store passwords',
   expect(JSON.stringify(localStorage)).not.toContain('fake-one')
 })
 
-it('manages local tasks, sample approvals, and notifications', async () => {
-  localStorage.setItem('eke-ops-demo-session-v1', 'Minh')
+it('rejects invalid credentials without entering the workspace', async () => {
   const user = userEvent.setup()
-  render(<App />)
+  await renderApp()
+  await user.type(screen.getByLabelText('Email address'), 'unknown@example.com')
+  await user.type(screen.getByLabelText('Password', { exact: true }), 'wrong-password')
+  const form = screen.getByLabelText('Email address').closest('form')!
+  await user.click(within(form).getByRole('button', { name: 'Sign in' }))
+  expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Invalid email or password.')
+  expect(sessionStorage.getItem('eke-ops-access-token-v1')).toBeNull()
+})
+
+it('requests a demo password reset from the backend', async () => {
+  const user = userEvent.setup()
+  await renderApp()
+  await user.click(screen.getByRole('button', { name: 'Forgot password?' }))
+  await user.type(screen.getByLabelText('Email address'), 'demo@example.com')
+  await user.click(screen.getByRole('button', { name: 'Request reset link' }))
+  expect(await screen.findByRole('status')).toHaveProperty('textContent', 'If the account exists, check the local API log for the reset link.')
+  expect(fetch).toHaveBeenCalledWith('/api/auth/forgot-password', expect.objectContaining({ method: 'POST', body: JSON.stringify({ email: 'demo@example.com' }) }))
+  await user.click(screen.getByRole('button', { name: 'Back to sign in' }))
+  expect(screen.getByRole('button', { name: 'Forgot password?' })).toBeTruthy()
+})
+
+it('uses a reset link and removes its token from the address bar', async () => {
+  window.history.replaceState(null, '', '/#reset-password=reset-token-example')
+  const user = userEvent.setup()
+  await renderApp()
+  expect(window.location.hash).toBe('')
+  await user.type(screen.getByLabelText('New password'), 'new-password')
+  await user.type(screen.getByLabelText('Confirm password'), 'new-password')
+  await user.click(screen.getByRole('button', { name: 'Save new password' }))
+  expect(await screen.findByRole('status')).toHaveProperty('textContent', 'Your password has been updated. You can sign in now.')
+  expect(fetch).toHaveBeenCalledWith('/api/auth/reset-password', expect.objectContaining({ method: 'POST', body: JSON.stringify({ token: 'reset-token-example', password: 'new-password' }) }))
+})
+
+it('opens a reset link in the current tab even when a user is signed in', async () => {
+  seedSession()
+  await renderApp()
+  expect(screen.getByLabelText('Enter your question')).toBeTruthy()
+  window.location.hash = 'reset-password=another-reset-token'
+  expect(await screen.findByLabelText('New password')).toBeTruthy()
+  await waitFor(() => expect(window.location.hash).toBe(''))
+})
+
+it('clears an expired session when restoring it', async () => {
+  sessionStorage.setItem('eke-ops-access-token-v1', 'expired-token')
+  vi.mocked(fetch).mockResolvedValueOnce({ ok: false, status: 401 } as Response)
+  await renderApp()
+  expect(screen.getByLabelText('Email address')).toBeTruthy()
+  expect(sessionStorage.getItem('eke-ops-access-token-v1')).toBeNull()
+})
+
+it('keeps the session and reports a failed logout', async () => {
+  seedSession()
+  const user = userEvent.setup()
+  await renderApp()
+  vi.mocked(fetch).mockRejectedValueOnce(new Error('network error'))
+  await user.click(screen.getByRole('button', { name: 'Sign out' }))
+  expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Unable to sign out. Please try again.')
+  expect(sessionStorage.getItem('eke-ops-access-token-v1')).toBe('test-token')
+})
+
+it('manages local tasks, sample approvals, and notifications', async () => {
+  seedSession()
+  const user = userEvent.setup()
+  await renderApp()
   await user.click(screen.getByRole('button', { name: 'Work management' }))
   await user.type(screen.getByLabelText('Task title'), 'Review a document')
   await user.click(screen.getByRole('button', { name: 'Add task' }))
