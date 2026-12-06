@@ -4,6 +4,8 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://eke_ops:eke_ops@postgres:5432/eke_ops
       ENABLE_DEMO_AUTH: "true"
+      ENABLE_DEMO_PASSWORD_RESET: "true"
+      DEMO_RESET_URL: ${DEMO_RESET_URL:-http://127.0.0.1:5173/}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-local-demo-only-change-this-secret-key-please}
     command: ["sh", "-c", "alembic upgrade head && exec uvicorn eke_ops.api.app:app --host 0.0.0.0 --port 8000"]
     ports:

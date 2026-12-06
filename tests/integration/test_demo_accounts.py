@@ -1,6 +1,8 @@
 """Exercise demo sessions against an explicitly configured PostgreSQL test database."""
 
 import os
+import logging
+import hashlib
 from uuid import uuid4
 from datetime import datetime, timedelta, timezone
 
@@ -28,6 +30,7 @@ def client(monkeypatch):
     monkeypatch.setattr(api_module, "engine", engine)
     monkeypatch.setattr(audit, "engine", engine)
     monkeypatch.setattr(settings, "enable_demo_auth", True)
+    monkeypatch.setattr(settings, "enable_demo_password_reset", True)
     monkeypatch.setattr(settings, "jwt_secret_key", "test-secret-key-with-at-least-32-bytes")
     with TestClient(app) as test_client:
         yield test_client, engine
@@ -113,3 +116,52 @@ def test_document_identity_is_server_assigned(client):
             connection.execute(text("DELETE FROM eke_demo.workspaces WHERE id = :id"), {"id": workspace})
             connection.execute(text("DELETE FROM eke_demo.users WHERE id = :id"), {"id": user})
             connection.execute(text("DELETE FROM eke_demo.organizations WHERE id = :id"), {"id": org})
+
+
+def test_demo_password_reset_is_one_time_and_revokes_sessions(client, caplog):
+    api, engine = client
+    email = f"reset-{uuid4()}@example.com"
+    try:
+        assert api.post("/auth/register", json={"email": email, "password": "old-password", "display_name": "Test"}).status_code == 201
+        old_token = api.post("/auth/login", json={"email": email, "password": "old-password"}).json()["access_token"]
+        with caplog.at_level(logging.WARNING, logger="uvicorn.error"):
+            unknown = api.post("/auth/forgot-password", json={"email": "unknown@example.com"})
+            known = api.post("/auth/forgot-password", json={"email": email})
+        assert known.status_code == unknown.status_code == 202
+        assert known.json() == unknown.json()
+        link = next(record.message for record in caplog.records if "#reset-password=" in record.message)
+        token = link.split("#reset-password=", 1)[1]
+        assert api.post("/auth/reset-password", json={"token": token, "password": "new-password"}).status_code == 200
+        assert api.post("/auth/reset-password", json={"token": token, "password": "other-password"}).status_code == 400
+        assert api.get("/auth/me", headers={"Authorization": f"Bearer {old_token}"}).status_code == 401
+        assert api.post("/auth/login", json={"email": email, "password": "old-password"}).status_code == 401
+        assert api.post("/auth/login", json={"email": email, "password": "new-password"}).status_code == 200
+    finally:
+        with engine.begin() as connection:
+            connection.execute(text("DELETE FROM eke_demo.demo_accounts WHERE email = :email"), {"email": email})
+
+
+def test_demo_reset_is_explicitly_disabled(client, monkeypatch):
+    api, _ = client
+    monkeypatch.setattr(settings, "enable_demo_password_reset", False)
+    assert api.post("/auth/forgot-password", json={"email": "test@example.com"}).status_code == 503
+
+
+def test_reset_link_expires_and_is_replaced_by_new_request(client, caplog):
+    api, engine = client
+    email = f"reset-{uuid4()}@example.com"
+    try:
+        assert api.post("/auth/register", json={"email": email, "password": "old-password", "display_name": "Test"}).status_code == 201
+        with caplog.at_level(logging.WARNING, logger="uvicorn.error"):
+            api.post("/auth/forgot-password", json={"email": email})
+            api.post("/auth/forgot-password", json={"email": email})
+        tokens = [record.message.split("#reset-password=", 1)[1] for record in caplog.records if "#reset-password=" in record.message]
+        assert len(tokens) == 2
+        assert api.post("/auth/reset-password", json={"token": tokens[0], "password": "new-password"}).status_code == 400
+        with engine.begin() as connection:
+            connection.execute(text("UPDATE eke_demo.password_reset_tokens SET expires_at = now() - interval '1 second' WHERE token_hash = :token"),
+                               {"token": hashlib.sha256(tokens[1].encode()).hexdigest()})
+        assert api.post("/auth/reset-password", json={"token": tokens[1], "password": "new-password"}).status_code == 400
+    finally:
+        with engine.begin() as connection:
+            connection.execute(text("DELETE FROM eke_demo.demo_accounts WHERE email = :email"), {"email": email})

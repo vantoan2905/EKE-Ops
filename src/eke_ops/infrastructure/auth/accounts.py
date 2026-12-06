@@ -2,6 +2,7 @@
 
 import hashlib
 import hmac
+import logging
 import secrets
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
@@ -18,6 +19,7 @@ from eke_ops.infrastructure.auth.guard import public, signing_key
 
 router = APIRouter(prefix="/auth", tags=["Demo authentication"])
 ITERATIONS = 600_000
+logger = logging.getLogger("uvicorn.error")
 
 
 class Credentials(BaseModel):
@@ -27,6 +29,15 @@ class Credentials(BaseModel):
 
 class Registration(Credentials):
     display_name: str = Field(min_length=1, max_length=60)
+
+
+class ForgotPassword(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+
+
+class ResetPassword(BaseModel):
+    token: str = Field(min_length=32, max_length=256)
+    password: str = Field(min_length=8, max_length=128)
 
 
 def password_hash(password: str, salt: str) -> str:
@@ -44,6 +55,48 @@ def normalize_email(email: str) -> str:
 def demo_enabled() -> None:
     if not settings.enable_demo_auth:
         raise HTTPException(status_code=503, detail="demo authentication is disabled")
+
+
+def reset_enabled() -> None:
+    demo_enabled()
+    if not settings.enable_demo_password_reset:
+        raise HTTPException(status_code=503, detail="demo password reset is disabled")
+
+
+@router.post("/forgot-password", status_code=202, dependencies=[Depends(reset_enabled)])
+@public
+def forgot_password(body: ForgotPassword) -> dict:
+    email = normalize_email(body.email)
+    token = secrets.token_urlsafe(32)
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    with engine.begin() as connection:
+        account_id = connection.execute(text("SELECT id FROM eke_demo.demo_accounts WHERE email = :email"),
+                                        {"email": email}).scalar_one_or_none()
+        if account_id:
+            connection.execute(text("""INSERT INTO eke_demo.password_reset_tokens (token_hash, account_id, expires_at)
+                VALUES (:token_hash, :account_id, now() + interval '15 minutes')
+                ON CONFLICT (account_id) DO UPDATE SET token_hash = EXCLUDED.token_hash, expires_at = EXCLUDED.expires_at"""),
+                {"token_hash": token_hash, "account_id": account_id})
+    if account_id:
+        logger.warning("Local demo password reset link: %s#reset-password=%s", settings.demo_reset_url.split("#", 1)[0], token)
+    return {"detail": "If the account exists, a reset link has been issued."}
+
+
+@router.post("/reset-password", dependencies=[Depends(reset_enabled)])
+@public
+def reset_password(body: ResetPassword) -> dict:
+    token_hash = hashlib.sha256(body.token.encode()).hexdigest()
+    encoded = password_hash(body.password, secrets.token_hex(16))
+    with engine.begin() as connection:
+        account_id = connection.execute(text("""DELETE FROM eke_demo.password_reset_tokens
+            WHERE token_hash = :token_hash AND expires_at > now() RETURNING account_id"""),
+            {"token_hash": token_hash}).scalar_one_or_none()
+        if account_id is None:
+            raise HTTPException(status_code=400, detail="invalid or expired reset link")
+        connection.execute(text("UPDATE eke_demo.demo_accounts SET password_hash = :password WHERE id = :id"),
+                           {"password": encoded, "id": account_id})
+        connection.execute(text("DELETE FROM eke_demo.demo_sessions WHERE account_id = :id"), {"id": account_id})
+    return {"detail": "password updated"}
 
 
 @router.post("/register", status_code=201, dependencies=[Depends(demo_enabled)])
