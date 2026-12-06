@@ -32,7 +32,14 @@
 └── docs/                 # Decisions and UI screenshots
 ```
 
-The frontend and backend are independent Git repositories and can be built and deployed separately. The `ocr_core`, `ocr_api_lib`, `ocr_local_lib`, and `ocr_skd` directories are also independent repositories; they currently contain only placeholder documentation. These repositories are not Git submodules, so clone them separately into the named directories before using the root Compose configuration. No remote repositories have been configured yet. Their initial local frontend and backend commits are snapshots; earlier history remains in the original repository.
+The frontend and backend are independent Git repositories and can be built and deployed separately. The `ocr_core`, `ocr_api_lib`, `ocr_local_lib`, and `ocr_skd` directories are also independent repositories; they currently contain only placeholder documentation. These repositories are not Git submodules, so clone them separately into the named directories before using the root Compose configuration. The frontend and backend initial commits are snapshots; earlier history remains in the original repository. The repositories are configured with the following GitHub remotes:
+
+- `frontend`: https://github.com/vantoan2905/EKE-UI
+- `backend`: https://github.com/vantoan2905/EKE-Server
+- `ocr_core`: https://github.com/vantoan2905/EKE-Core
+- `ocr_local_lib`: https://github.com/vantoan2905/EKE-Lib-local
+- `ocr_skd`: https://github.com/vantoan2905/EKE-Skd
+- `ocr_api_lib`: https://github.com/vantoan2905/EKE-Lib-APIs
 
 Both projects can be built and deployed separately. See the [backend README](backend/README.md) and [frontend README](frontend/README.md) for their own environment files, build commands and deployment instructions. Cross-origin browser access is supported through the backend's `CORS_ALLOWED_ORIGINS` setting; alternatively, route `/api` through a same-origin frontend proxy.
 
