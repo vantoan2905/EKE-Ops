@@ -183,18 +183,14 @@ it('navigates between chat and the document placeholder without losing the conve
   expect(screen.getByText(/Atlas is a fictional project/)).toBeTruthy()
 })
 
-it('expands and remembers the main navigation width', async () => {
+it('places navigation and account controls in the top header', async () => {
   seedSession()
-  const user = userEvent.setup()
-  const view = await renderApp()
-  const handle = screen.getByRole('separator', { name: 'Resize navigation' })
-  handle.focus()
-  await user.keyboard('{ArrowRight}{ArrowRight}')
-  expect(handle.getAttribute('aria-valuenow')).toBe('190')
-  expect(screen.getByRole('navigation', { name: 'Main navigation' }).className).toContain('feature-rail-expanded')
-  view.unmount()
   await renderApp()
-  expect(screen.getByRole('separator', { name: 'Resize navigation' }).getAttribute('aria-valuenow')).toBe('190')
+  const header = screen.getByRole('banner')
+  expect(within(header).getByRole('navigation', { name: 'Main navigation' })).toBeTruthy()
+  expect(within(header).getByRole('button', { name: 'Account settings' })).toBeTruthy()
+  expect(within(header).getByRole('button', { name: 'Sign out' })).toBeTruthy()
+  expect(within(header).getByLabelText('Your demo profile')).toBeTruthy()
 })
 
 it('switches dark mode and restores the preference after reload', async () => {
