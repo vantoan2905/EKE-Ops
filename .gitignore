@@ -27,4 +27,4 @@ htmlcov/
 .DS_Store
 
 # Generated mock data (reproduce with mock_data/generate.py)
-mock_data/generated/
+backend/mock_data/generated/

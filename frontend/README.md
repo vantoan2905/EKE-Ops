@@ -7,18 +7,37 @@ A React, TypeScript, Vite and Tailwind CSS frontend. The chat interface referenc
 Install Node.js 20.19+ or 22.12+ and npm:
 
 ```bash
-cd frontend
+cp .env.example .env
 npm install
 npm run dev
 ```
 
-Open the address printed by Vite (default: http://127.0.0.1:5173). Start the API at http://127.0.0.1:8000; Vite forwards `/api` requests to it. Alternatively, run the frontend, API and PostgreSQL from the repository root with `docker compose up --build -d`.
+Open the address printed by Vite (default: http://127.0.0.1:5173). Vite reads `frontend/.env` and forwards `/api` to `VITE_API_PROXY_TARGET`. Alternatively, run both projects and PostgreSQL from the repository root using Compose.
 
 ```bash
 npm run test
 npm run build
 npm run preview
 ```
+
+## Deploy independently
+
+The frontend can be built and served separately from the backend. For a static host or a frontend deployed on another origin, set `VITE_API_BASE_URL` to the public backend URL before building:
+
+```bash
+VITE_API_BASE_URL=https://api.example.com npm run build
+```
+
+The URL is embedded in the build. Set `CORS_ALLOWED_ORIGINS` on the backend to the frontend's exact origin. No secret should be stored in a `VITE_` variable because it is included in browser code.
+
+To build and run the frontend image with a direct backend URL:
+
+```bash
+docker build --build-arg VITE_API_BASE_URL=https://api.example.com -t eke-ops-frontend .
+docker run -d --name eke-ops-frontend -p 5173:80 eke-ops-frontend
+```
+
+For same-origin `/api` requests, build with the default `/api` value and set `API_UPSTREAM` on the frontend container to the backend's reachable `host:port` (HTTP). Compose sets this to `api:8000` automatically. The `npm run preview` command serves a static build and does not provide the Vite development proxy.
 
 ## Demo accounts
 

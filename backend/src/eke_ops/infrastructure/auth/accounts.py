@@ -61,6 +61,8 @@ def reset_enabled() -> None:
     demo_enabled()
     if not settings.enable_demo_password_reset:
         raise HTTPException(status_code=503, detail="demo password reset is disabled")
+    if not settings.demo_reset_url:
+        raise HTTPException(status_code=503, detail="demo reset URL is not configured")
 
 
 @router.post("/forgot-password", status_code=202, dependencies=[Depends(reset_enabled)])

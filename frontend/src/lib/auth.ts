@@ -1,4 +1,5 @@
 export const TOKEN_KEY = 'eke-ops-access-token-v1'
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '')
 
 export type Account = { id: string; email: string; display_name: string }
 export type LoginResult = { access_token: string; token_type: string; user: Account }
@@ -8,7 +9,7 @@ export class AuthError extends Error {
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const response = await fetch(`/api${path}`, options)
+  const response = await fetch(`${API_BASE_URL}${path}`, options)
   if (!response.ok) throw new AuthError(response.status)
   if (response.status === 204) return undefined as T
   return response.json() as Promise<T>

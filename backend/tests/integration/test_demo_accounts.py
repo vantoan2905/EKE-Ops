@@ -31,6 +31,7 @@ def client(monkeypatch):
     monkeypatch.setattr(audit, "engine", engine)
     monkeypatch.setattr(settings, "enable_demo_auth", True)
     monkeypatch.setattr(settings, "enable_demo_password_reset", True)
+    monkeypatch.setattr(settings, "demo_reset_url", "http://127.0.0.1:5173/")
     monkeypatch.setattr(settings, "jwt_secret_key", "test-secret-key-with-at-least-32-bytes")
     with TestClient(app) as test_client:
         yield test_client, engine

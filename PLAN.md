@@ -4,11 +4,11 @@
 
 Build a reproducible demo that ingests enterprise documents, answers questions from evidence each user may access, and compares retrieval and answer quality across configurations. The first release should make tenant isolation and access decisions visible in tests, citations, audit records, and experiment results.
 
-This plan builds on [README.md](README.md), [architecture.md](architecture.md), and the synthetic fixture in [mock_data/demo.json](mock_data/demo.json). The repository is currently a scaffold: its Python modules are empty and `uv run eke-ops` prints a placeholder message.
+This plan builds on [README.md](README.md), [architecture.md](architecture.md), and the synthetic fixture in [backend/mock_data/demo.json](backend/mock_data/demo.json). The repository contains a runnable API and frontend; the Python CLI remains a placeholder.
 
 ## Guiding decisions
 
-- Keep one FastAPI application with feature modules under `src/eke_ops/modules/`. Run MCP and background workers as separate processes that call the same application services.
+- Keep one FastAPI application with feature modules under `backend/src/eke_ops/modules/`. Run MCP and background workers as separate processes that call the same application services.
 - PostgreSQL is the source of truth for users, documents, versions, datasets, runs, and audit events. Qdrant and other search indexes are rebuildable projections.
 - Resolve user and tenant from verified identity. Apply role permissions and resource rules before text enters search results, model context, citations, traces, or exports. Direct calls to MCP tools must use the same checks.
 - Keep retrieval behind a small `Retriever` interface so keyword, dense, and hybrid implementations can be compared with the same input and output types.

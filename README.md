@@ -16,32 +16,23 @@
 
 ```text
 .
+├── backend/              # Independent Python API, migrations, fixtures and tests
+│   ├── src/eke_ops/      # API, identity, modules and infrastructure
+│   ├── migrations/       # Alembic migrations
+│   ├── mock_data/        # Development fixtures
+│   ├── tests/            # Backend tests
+│   ├── pyproject.toml    # Python dependencies
+│   ├── Dockerfile        # Independently buildable API image
+│   └── .env.example      # Backend settings
+├── frontend/             # Independent React UI and Docker image
+│   ├── src/
+│   └── .env.example      # Frontend settings
+├── compose.yaml          # Optional local orchestration
 ├── architecture.md       # Architecture and system flows
-├── docs/adr/             # Architecture decision records
-├── frontend/             # Standalone React UI demo
-├── src/eke_ops/
-│   ├── api/              # HTTP API boundary
-│   ├── core/             # Shared settings and cross-cutting types
-│   ├── modules/          # Feature modules (see below)
-│   ├── infrastructure/   # Database, queue, auth, telemetry adapters
-│   ├── mcp/              # Separate MCP server boundary
-│   └── workers/          # Background job entry points
-├── tests/
-│   ├── unit/
-│   └── integration/
-└── pyproject.toml        # Package metadata and CLI entry point
+└── docs/                 # Decisions and UI screenshots
 ```
 
-`modules/` has empty packages for `identity`, `knowledge`, `retrieval`, `agents`, `evaluation`, `experiments`, and `observability`. The retrieval package also has `ports/` for interfaces and `adapters/` for implementations. These folders establish boundaries only; choose concrete classes and files as you build each feature.
-
-The package requires Python 3.12 or newer. The project selects Python 3.12 by default through `.python-version`. To run the current placeholder command with [uv](https://docs.astral.sh/uv/):
-
-```bash
-uv sync
-uv run eke-ops
-```
-
-The placeholder CLI still prints `Hello from eke-ops!`. The API provides `GET /health`, `GET /documents`, and `GET /documents/{document_id}`.
+Both projects can be built and deployed separately. See the [backend README](backend/README.md) and [frontend README](frontend/README.md) for their own environment files, build commands and deployment instructions. Cross-origin browser access is supported through the backend's `CORS_ALLOWED_ORIGINS` setting; alternatively, route `/api` through a same-origin frontend proxy.
 
 ## View the UI demo
 
@@ -61,25 +52,31 @@ The frontend is a standalone React demo. To run it locally, install Node.js 20.1
 
 ```bash
 cd frontend
+cp .env.example .env
 npm install
 npm run dev
 ```
 
 Open [http://127.0.0.1:5173](http://127.0.0.1:5173), or the address printed by Vite. Register a demo account with an email, then choose a display name and role. You can explore the chat, role-based sample dashboard, and work management views, including sample approval requests.
 
-The UI uses the backend for registration, login, session validation and logout. Start the API separately when running Vite; its development proxy forwards `/api` to `http://127.0.0.1:8000`. Accounts created by the earlier browser-only demo must be registered again. Chat, dashboards and work management still use fictional browser-local data; document management is a placeholder. See the [frontend README](frontend/README.md) for details and test commands.
+The UI uses the backend for registration, login, session validation and logout. Start the API separately when running Vite; its development proxy forwards `/api` to `VITE_API_PROXY_TARGET` in `frontend/.env`. Accounts created by the earlier browser-only demo must be registered again. Chat, dashboards and work management still use fictional browser-local data; document management is a placeholder. See the [frontend README](frontend/README.md) for details and test commands.
 
 ## Run the full stack with Docker Compose
 
 With Docker and the Compose plugin installed, run from the repository root:
 
 ```bash
+cp .env.example .env
 docker compose up --build -d
 ```
 
+Skip `cp` if you already have an `.env` file you want to keep. The file contains the host bind address and ports (`BIND_ADDRESS`, `API_PORT`, `FRONTEND_PORT`, `POSTGRES_PORT`), database names and credentials, the local and container database URLs, frontend proxy addresses, JWT secret and demo settings. `.env` is not committed; `.env.example` documents local defaults.
+
+`COMPOSE_DATABASE_URL` is for the API container, which reaches PostgreSQL through the Compose network. Keep it aligned with `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD`, and URL-encode credentials if needed. `VITE_API_BASE_URL` selects the browser API URL at frontend build time; `API_UPSTREAM` is the API service address used by Nginx in Compose. Independent backend and frontend processes read their own `.env` files. If ports or database credentials change, update the corresponding URLs and `DEMO_RESET_URL` too. Changing PostgreSQL credentials in `.env` does not change credentials already stored in an existing PostgreSQL volume.
+
 Open the UI at [http://127.0.0.1:5173](http://127.0.0.1:5173) and the API documentation at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs). Compose starts PostgreSQL and applies migrations before starting the API. The development database is `eke_ops_dev`, with application tables in schema `eke_dev`. PostgreSQL is exposed on localhost port 5433 by default; set `POSTGRES_PORT` to change it. Data persists in the `postgres_data` volume. To stop the services, run `docker compose down`.
 
-On the first start with an existing Compose volume, the initialization service copies the previous `eke_ops` database into `eke_ops_dev` before migrations rename its schema. The old database is kept as a snapshot and is not synchronized afterward. Stop clients that write to the old database during the transition. Existing `eke_ops_dev` databases are never replaced. For local API commands outside Compose, update an existing `.env` to use `eke_ops_dev` on port 5433.
+On the first start with an existing Compose volume, the initialization service copies the previous `eke_ops` database into `eke_ops_dev` before migrations rename its schema. The old database is kept as a snapshot and is not synchronized afterward. Stop clients that write to the old database during the transition. Existing `eke_ops_dev` databases are never replaced. For local API commands outside Compose, configure `backend/.env` to use `eke_ops_dev` on port 5433.
 
 The UI uses the API for authentication. To load the document fixtures for the API, run:
 
@@ -112,26 +109,19 @@ The **Forgot password?** page requests a reset link from the API. With the accou
 
 Compose enables this demo feature with `ENABLE_DEMO_PASSWORD_RESET=true`; it is disabled by default outside Compose. `DEMO_RESET_URL` controls the browser URL in the link. The link is a credential and appears in the API logs: use this mechanism only with local demo accounts and do not expose the logs. No email is sent.
 
-## Run the Phase 0 API locally
+## Run the API locally
 
-You need [uv](https://docs.astral.sh/uv/) and Docker with Compose. In WSL, enable Docker Desktop integration for the distro first. The Compose file binds PostgreSQL to localhost only and uses development credentials.
+Start PostgreSQL using the root Compose setup or use an existing PostgreSQL server. Then configure and run the backend independently:
 
 ```bash
-uv sync
+cd backend
 cp .env.example .env
-docker compose up -d postgres
+uv sync
 uv run alembic upgrade head
 uv run uvicorn eke_ops.api.app:app --reload
 ```
 
-In another terminal:
-
-```bash
-curl http://127.0.0.1:8000/health
-# {"status":"ok","database":"ok"}
-```
-
-Open `http://127.0.0.1:8000/` or `/docs` for the interactive Swagger UI. The OpenAPI JSON is at `/openapi.json`. Expand the **System** section and use **Try it out** on `GET /health` to call the API from your browser.
+Use a `DATABASE_URL` reachable from the backend process. The API health endpoint is at http://127.0.0.1:8000/health and Swagger is at http://127.0.0.1:8000/docs. For independent container deployment and cross-origin access, see [backend/README.md](backend/README.md).
 
 ### Try Phase 1 document access
 
@@ -147,7 +137,7 @@ Log in with that account and supply its JWT as `Authorization: Bearer <token>` w
 
 ```bash
 export PSQL_DATABASE_URL=postgresql://eke_ops:eke_ops@localhost:5433/eke_ops_dev
-uv run python mock_data/seed.py | psql -X -v ON_ERROR_STOP=1 "$PSQL_DATABASE_URL"
+uv run --directory backend python mock_data/seed.py | psql -X -v ON_ERROR_STOP=1 "$PSQL_DATABASE_URL"
 psql -X "$PSQL_DATABASE_URL" -c 'SELECT count(*) FROM eke_dev.document_chunks;'
 ```
 
@@ -155,13 +145,13 @@ The migration creates the same initial demo tables as `mock_data/schema.sql`. Us
 
 ## Mock data
 
-[`mock_data/demo.json`](mock_data/demo.json) contains synthetic organizations, users, access-scoped document chunks, evaluation cases, and an illustrative experiment run. It covers two tenants and three projects, including Engineering, Finance, Operations, and Security records. Four cases ask the same Atlas question as Engineering, Finance, a cross-functional user, and a user from another tenant; the other cases cover project and department-specific questions. Each case lists only the relevant evidence that user may access. These are fictional development records, loaded into PostgreSQL with the commands below; the application does not load them automatically yet.
+[`backend/mock_data/demo.json`](backend/mock_data/demo.json) contains synthetic organizations, users, access-scoped document chunks, evaluation cases, and an illustrative experiment run. It covers two tenants and three projects, including Engineering, Finance, Operations, and Security records. Four cases ask the same Atlas question as Engineering, Finance, a cross-functional user, and a user from another tenant; the other cases cover project and department-specific questions. Each case lists only the relevant evidence that user may access. These are fictional development records, loaded into PostgreSQL with the commands below; the application does not load them automatically yet.
 
 ```python
 import json
 from pathlib import Path
 
-demo = json.loads(Path("mock_data/demo.json").read_text())
+demo = json.loads(Path("backend/mock_data/demo.json").read_text())
 print(demo["evaluation_dataset"]["cases"][0]["expected_answer"])
 ```
 
@@ -170,8 +160,8 @@ The fixture is intended for future ingestion, authorization, retrieval, and eval
 To load the fixture into PostgreSQL after the Phase 0 setup above, use the migrated database and the `PSQL_DATABASE_URL` value shown there. Seeding updates rows with the same fixture IDs.
 
 ```bash
-uv run alembic upgrade head
-uv run python mock_data/seed.py | psql -X -v ON_ERROR_STOP=1 "$PSQL_DATABASE_URL"
+uv run --directory backend alembic upgrade head
+uv run --directory backend python mock_data/seed.py | psql -X -v ON_ERROR_STOP=1 "$PSQL_DATABASE_URL"
 ```
 
 The tables live in the `eke_dev` schema. For example, inspect which chunks the Engineering user can read in the demo:
@@ -186,12 +176,12 @@ The view illustrates tenant, project, and department filtering. It does not repl
 
 ### Large generated data
 
-For load testing and for tests with many users, [`mock_data/generate.py`](mock_data/generate.py) builds a larger synthetic dataset with the same tables. It uses only the standard library. The output is deterministic for a given `--seed`, and generation fails if any expected evidence breaks the access rule used by `authorized_chunks`.
+For load testing and for tests with many users, [`backend/mock_data/generate.py`](backend/mock_data/generate.py) builds a larger synthetic dataset with the same tables. It uses only the standard library. The output is deterministic for a given `--seed`, and generation fails if any expected evidence breaks the access rule used by `authorized_chunks`.
 
 ```bash
-uv run python mock_data/generate.py --scale large        # small | medium | large | xlarge
-uv run alembic upgrade head
-psql -X -v ON_ERROR_STOP=1 "$PSQL_DATABASE_URL" -f mock_data/generated/large/load.sql
+uv run --directory backend python mock_data/generate.py --scale large        # small | medium | large | xlarge
+uv run --directory backend alembic upgrade head
+psql -X -v ON_ERROR_STOP=1 "$PSQL_DATABASE_URL" -f backend/mock_data/generated/large/load.sql
 ```
 
 | Scale | Orgs | Users | Documents | Eval cases | Experiment results |
@@ -201,7 +191,7 @@ psql -X -v ON_ERROR_STOP=1 "$PSQL_DATABASE_URL" -f mock_data/generated/large/loa
 | large | 10 | 10,000 | 25,000 (~52k chunks) | 10,000 | 80,000 |
 | xlarge | 20 | 100,000 | 100,000 | 40,000 | 320,000 |
 
-Override any size with `--orgs`, `--users-per-org`, `--docs-per-org`, `--cases-per-org`, or `--runs-per-config`. Output goes to `mock_data/generated/<scale>/` (git-ignored):
+Override any size with `--orgs`, `--users-per-org`, `--docs-per-org`, `--cases-per-org`, or `--runs-per-config`. Output goes to `backend/mock_data/generated/<scale>/` (git-ignored):
 
 - `fixture.json` has the same records as `demo.json`, but `evaluation_datasets` and `experiments` are lists, and each experiment has a `runs` list. Each case also carries `case_type` (`authorized`, `denied`, `cross_tenant`, or `compound`) and `target_chunk_ids`, the chunks that answer the question whether or not the user may read them.
 - `load.sql` uses `COPY` and replaces all rows whose IDs start with `gen-`, so it can be loaded next to the demo fixture and reloaded safely.

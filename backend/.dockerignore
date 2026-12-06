@@ -4,7 +4,4 @@
 .pytest_cache
 .env
 .env.*
-frontend/node_modules
-frontend/dist
 mock_data/generated
-docs/images

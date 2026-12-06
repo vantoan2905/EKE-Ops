@@ -6,6 +6,7 @@ from fastapi import Depends, FastAPI, HTTPException
 from fastapi.responses import RedirectResponse
 from fastapi.openapi.utils import get_openapi
 from fastapi.routing import APIRoute
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -14,6 +15,7 @@ from eke_ops.infrastructure.db.session import engine
 from eke_ops.infrastructure.auth.demo import get_demo_principal
 from eke_ops.infrastructure.auth.accounts import router as accounts_router
 from eke_ops.infrastructure.auth.guard import authenticate, public
+from eke_ops.core.config import settings
 from eke_ops.modules.identity.audit import record_decision
 from eke_ops.modules.identity.policy import AuthorizationDenied, Principal, authorize
 
@@ -34,6 +36,15 @@ app = FastAPI(
     swagger_ui_parameters={"docExpansion": "list", "displayRequestDuration": True, "filter": True},
 )
 app.include_router(accounts_router)
+origins = [origin.strip() for origin in settings.cors_allowed_origins.split(",") if origin.strip()]
+if origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=origins,
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type"],
+    )
 
 
 def custom_openapi() -> dict:
