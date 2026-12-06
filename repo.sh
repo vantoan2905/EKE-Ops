@@ -13,7 +13,7 @@ Projects:
   ocr_local_lib (local), ocr_skd (sdk), ocr_api_lib (api-lib)
 
 Commands:
-  clone   Clone a missing project on its dev branch; keep existing repositories.
+  clone   Initialize a missing submodule at the commit recorded by the root.
   status  Show each repository's branch and working-tree status.
   fetch   Fetch changes from origin without modifying the working tree.
   update  Pull the current branch from origin using fast-forward only.
@@ -50,16 +50,12 @@ run_project() {
       printf 'Repository already exists; leaving it unchanged.\n'
       return 0
     fi
-    local repo
-    case "$project" in
-      frontend) repo=EKE-UI ;;
-      backend) repo=EKE-Server ;;
-      ocr_core) repo=EKE-Core ;;
-      ocr_local_lib) repo=EKE-Lib-local ;;
-      ocr_skd) repo=EKE-Skd ;;
-      ocr_api_lib) repo=EKE-Lib-APIs ;;
-    esac
-    git clone --branch dev "https://github.com/vantoan2905/$repo.git" "$dir"
+    if ! git -C "$base_dir" submodule update --init -- "$project"; then return 1; fi
+    if [[ $(git -C "$dir" rev-parse HEAD) == $(git -C "$dir" rev-parse origin/dev 2>/dev/null) ]]; then
+      git -C "$dir" switch --track -c dev origin/dev
+    else
+      printf 'The recorded commit differs from origin/dev; leaving the submodule at the recorded commit.\n'
+    fi
     return $?
   fi
   if [[ ! -d "$dir/.git" && ! -f "$dir/.git" ]]; then
