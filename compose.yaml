@@ -1,10 +1,10 @@
 include:
-  - path: ./database/compose.yaml
-    env_file: ./database/.env
-  - path: ./backend/compose.yaml
-    env_file: ./backend/.env
-  - path: ./frontend/compose.yaml
-    env_file: ./frontend/.env
+  - path: ./EKE-Infra/compose.yaml
+    env_file: ./EKE-Infra/.env
+  - path: ./EKE-Server/compose.yaml
+    env_file: ./EKE-Server/.env
+  - path: ./EKE-UI/compose.yaml
+    env_file: ./EKE-UI/.env
 services:
   api:
     networks: !override [eke-network, database-network]

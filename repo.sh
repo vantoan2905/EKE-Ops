@@ -2,16 +2,16 @@
 set -u
 
 base_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-projects=(frontend backend database ocr_core ocr_local_lib ocr_skd ocr_api_lib mcp_server)
+projects=(EKE-UI EKE-Server EKE-Infra EKE-Core EKE-Lib-local EKE-Skd EKE-Lib-APIs EKE-MCP-Server)
 
 usage() {
   cat <<'HELP'
 Usage: ./repo.sh <clone|status|fetch|update|push> <project|all>
 
 Projects:
-  frontend (ui), backend (be), database (db), ocr_core (core),
-  ocr_local_lib (local), ocr_skd (sdk), ocr_api_lib (api-lib),
-  mcp_server (mcp)
+  EKE-UI (frontend), EKE-Server (backend), EKE-Infra (database),
+  EKE-Core (core), EKE-Lib-local (local), EKE-Skd (sdk),
+  EKE-Lib-APIs (api-lib), EKE-MCP-Server (mcp)
 
 Commands:
   clone   Initialize a missing submodule at the commit recorded by the root.
@@ -34,14 +34,14 @@ command=$1
 case "$command" in clone|status|fetch|update|push) ;; *) usage >&2; exit 2 ;; esac
 case "$2" in
   all) selected=("${projects[@]}") ;;
-  frontend|ui|fe) selected=(frontend) ;;
-  backend|be|server) selected=(backend) ;;
-  database|db) selected=(database) ;;
-  ocr_core|core) selected=(ocr_core) ;;
-  ocr_local_lib|local) selected=(ocr_local_lib) ;;
-  ocr_skd|sdk|skd) selected=(ocr_skd) ;;
-  ocr_api_lib|api-lib) selected=(ocr_api_lib) ;;
-  mcp_server|mcp) selected=(mcp_server) ;;
+  EKE-UI|frontend|ui|fe) selected=(EKE-UI) ;;
+  EKE-Server|backend|be|server) selected=(EKE-Server) ;;
+  EKE-Infra|database|db) selected=(EKE-Infra) ;;
+  EKE-Core|ocr_core|core) selected=(EKE-Core) ;;
+  EKE-Lib-local|ocr_local_lib|local) selected=(EKE-Lib-local) ;;
+  EKE-Skd|ocr_skd|sdk|skd) selected=(EKE-Skd) ;;
+  EKE-Lib-APIs|ocr_api_lib|api-lib) selected=(EKE-Lib-APIs) ;;
+  EKE-MCP-Server|mcp_server|mcp) selected=(EKE-MCP-Server) ;;
   *) printf 'Unknown project: %s\n' "$2" >&2; usage >&2; exit 2 ;;
 esac
 

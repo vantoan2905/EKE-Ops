@@ -35,14 +35,14 @@ This repository coordinates eight Git submodules. Each submodule has its own sou
 
 | Directory | Repository | Current status |
 | --- | --- | --- |
-| `frontend` | [EKE-UI](https://github.com/vantoan2905/EKE-UI) | React demo with authentication, work views, and OCR workspace |
-| `backend` | [EKE-Server](https://github.com/vantoan2905/EKE-Server) | FastAPI, demo authentication, and authorization |
-| `database` | [EKE-Infra](https://github.com/vantoan2905/EKE-Infra) | Independent PostgreSQL service and development initialization |
-| `ocr_core` | [EKE-Core](https://github.com/vantoan2905/EKE-Core) | Placeholder documentation |
-| `ocr_local_lib` | [EKE-Lib-local](https://github.com/vantoan2905/EKE-Lib-local) | Placeholder documentation |
-| `ocr_api_lib` | [EKE-Lib-APIs](https://github.com/vantoan2905/EKE-Lib-APIs) | Placeholder documentation |
-| `ocr_skd` | [EKE-Skd](https://github.com/vantoan2905/EKE-Skd) | Placeholder documentation |
-| `mcp_server` | [EKE-MCP-Server](https://github.com/vantoan2905/EKE-MCP-Server) | Placeholder documentation; server not implemented |
+| `EKE-UI` | [EKE-UI](https://github.com/vantoan2905/EKE-UI) | React demo with authentication, work views, and OCR workspace |
+| `EKE-Server` | [EKE-Server](https://github.com/vantoan2905/EKE-Server) | FastAPI, demo authentication, and authorization |
+| `EKE-Infra` | [EKE-Infra](https://github.com/vantoan2905/EKE-Infra) | Independent PostgreSQL service and development initialization |
+| `EKE-Core` | [EKE-Core](https://github.com/vantoan2905/EKE-Core) | Placeholder documentation |
+| `EKE-Lib-local` | [EKE-Lib-local](https://github.com/vantoan2905/EKE-Lib-local) | Placeholder documentation |
+| `EKE-Lib-APIs` | [EKE-Lib-APIs](https://github.com/vantoan2905/EKE-Lib-APIs) | Placeholder documentation |
+| `EKE-Skd` | [EKE-Skd](https://github.com/vantoan2905/EKE-Skd) | Placeholder documentation |
+| `EKE-MCP-Server` | [EKE-MCP-Server](https://github.com/vantoan2905/EKE-MCP-Server) | Placeholder documentation; server not implemented |
 
 The OCR workspace supports local document preview and manual Markdown editing; OCR recognition is not connected. The frontend and backend initial commits are snapshots; earlier history remains in this repository.
 
@@ -97,7 +97,7 @@ Use `repo.sh` from the root to work with the eight submodule repositories. It do
 The frontend is a standalone React demo. To run it locally, install Node.js 20.19+ or 22.12+ and npm, then run:
 
 ```bash
-cd frontend
+cd EKE-UI
 cp .env.example .env
 npm install
 npm run dev
@@ -105,7 +105,7 @@ npm run dev
 
 Open [http://127.0.0.1:5173](http://127.0.0.1:5173), or the address printed by Vite. Register a demo account with an email, then choose a display name and role. You can explore the chat, role-based sample dashboard, and work management views, including sample approval requests.
 
-The UI uses the backend for registration, login, session validation and logout. Start the API separately when running Vite; its development proxy forwards `/api` to `VITE_API_PROXY_TARGET` in `frontend/.env`. Accounts created by the earlier browser-only demo must be registered again. Chat, dashboards and work management still use fictional browser-local data; document management is a placeholder. See the [frontend README](https://github.com/vantoan2905/EKE-UI/blob/dev/README.md) for details and test commands.
+The UI uses the backend for registration, login, session validation and logout. Start the API separately when running Vite; its development proxy forwards `/api` to `VITE_API_PROXY_TARGET` in `EKE-UI/.env`. Accounts created by the earlier browser-only demo must be registered again. Chat, dashboards and work management still use fictional browser-local data; document management is a placeholder. See the [frontend README](https://github.com/vantoan2905/EKE-UI/blob/dev/README.md) for details and test commands.
 
 The **OCR workspace** in the top navigation provides side-by-side document preview and editable Markdown. It accepts local PDF, PNG, JPEG and WebP files up to 25 MB; you can copy or export text entered in the editor. Files remain in the browser. OCR extraction is not connected yet.
 
@@ -114,19 +114,19 @@ The **OCR workspace** in the top navigation provides side-by-side document previ
 Each service has its own Compose file and `.env`. With Docker Compose 2.24.4 or newer installed, prepare the environment files and run the combined stack from the repository root:
 
 ```bash
-cp database/.env.example database/.env
-cp backend/.env.example backend/.env
-cp frontend/.env.example frontend/.env
+cp EKE-Infra/.env.example EKE-Infra/.env
+cp EKE-Server/.env.example EKE-Server/.env
+cp EKE-UI/.env.example EKE-UI/.env
 docker compose up --build -d
 ```
 
-Keep existing `.env` files rather than overwriting them. The root Compose file includes EKE-Infra, the API and the UI. For separate startup, run `docker compose up -d` in `database/`, wait for `migrate` to finish successfully, then start the backend and frontend. Stop a stack before starting the same services through another Compose project.
+Keep existing `.env` files rather than overwriting them. The root Compose file includes EKE-Infra, the API and the UI. For separate startup, run `docker compose up -d` in `EKE-Infra/`, wait for `migrate` to finish successfully, then start the backend and frontend. Stop a stack before starting the same services through another Compose project.
 
-Set matching database credentials, database name and `DATABASE_NETWORK_NAME` in `database/.env` and `backend/.env`; `DATABASE_MIGRATION_URL` must match the database credentials. `COMPOSE_DATABASE_URL` must be reachable from the API container. The API and frontend also use matching `EKE_NETWORK_NAME` values. Existing PostgreSQL volumes retain their original credentials.
+Set matching database credentials, database name and `DATABASE_NETWORK_NAME` in `EKE-Infra/.env` and `EKE-Server/.env`; `DATABASE_MIGRATION_URL` must match the database credentials. `COMPOSE_DATABASE_URL` must be reachable from the API container. The API and frontend also use matching `EKE_NETWORK_NAME` values. Existing PostgreSQL volumes retain their original credentials.
 
 The API documentation is at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) and the UI at [http://127.0.0.1:5173](http://127.0.0.1:5173). EKE-Infra preserves the existing `eke-ops_postgres_data` volume and exposes PostgreSQL on localhost port 5433 by default. EKE-Infra applies its Alembic migrations after database initialization.
 
-When the target database does not exist, the initialization service copies the legacy `eke_ops` database if available. Stop writers during the copy; the legacy database is retained and not synchronized. Back up important data before migration. See [EKE-Infra](database/README.md) for details.
+When the target database does not exist, the initialization service copies the legacy `eke_ops` database if available. Stop writers during the copy; the legacy database is retained and not synchronized. Back up important data before migration. See [EKE-Infra](EKE-Infra/README.md) for details.
 
 To seed the development database:
 
@@ -164,7 +164,7 @@ Compose enables this demo feature with `ENABLE_DEMO_PASSWORD_RESET=true`; it is 
 Start PostgreSQL using the root Compose setup or use an existing PostgreSQL server. Then configure and run the backend independently:
 
 ```bash
-cd backend
+cd EKE-Server
 cp .env.example .env
 uv sync
 uv run uvicorn eke_ops.api.app:app --reload
@@ -186,7 +186,7 @@ Log in with that account and supply its JWT as `Authorization: Bearer <token>` w
 
 ```bash
 export PSQL_DATABASE_URL=postgresql://eke_ops:eke_ops@localhost:5433/eke_ops_dev
-python database/mock_data/seed.py | psql -X -v ON_ERROR_STOP=1 "$PSQL_DATABASE_URL"
+python EKE-Infra/mock_data/seed.py | psql -X -v ON_ERROR_STOP=1 "$PSQL_DATABASE_URL"
 psql -X "$PSQL_DATABASE_URL" -c 'SELECT count(*) FROM eke_dev.document_chunks;'
 ```
 
@@ -194,13 +194,13 @@ The migration creates the same initial demo tables as `mock_data/schema.sql`. Us
 
 ## Mock data
 
-[`database/mock_data/demo.json`](database/mock_data/demo.json) contains synthetic organizations, users, access-scoped document chunks, evaluation cases, and an illustrative experiment run. It covers two tenants and three projects, including Engineering, Finance, Operations, and Security records. Four cases ask the same Atlas question as Engineering, Finance, a cross-functional user, and a user from another tenant; the other cases cover project and department-specific questions. Each case lists only the relevant evidence that user may access. These are fictional development records, loaded into PostgreSQL with the commands below; the application does not load them automatically yet.
+[`EKE-Infra/mock_data/demo.json`](EKE-Infra/mock_data/demo.json) contains synthetic organizations, users, access-scoped document chunks, evaluation cases, and an illustrative experiment run. It covers two tenants and three projects, including Engineering, Finance, Operations, and Security records. Four cases ask the same Atlas question as Engineering, Finance, a cross-functional user, and a user from another tenant; the other cases cover project and department-specific questions. Each case lists only the relevant evidence that user may access. These are fictional development records, loaded into PostgreSQL with the commands below; the application does not load them automatically yet.
 
 ```python
 import json
 from pathlib import Path
 
-demo = json.loads(Path("database/mock_data/demo.json").read_text())
+demo = json.loads(Path("EKE-Infra/mock_data/demo.json").read_text())
 print(demo["evaluation_dataset"]["cases"][0]["expected_answer"])
 ```
 
@@ -210,7 +210,7 @@ To load the fixture into PostgreSQL after the Phase 0 setup above, use the migra
 
 ```bash
 docker compose run --rm migrate
-python database/mock_data/seed.py | psql -X -v ON_ERROR_STOP=1 "$PSQL_DATABASE_URL"
+python EKE-Infra/mock_data/seed.py | psql -X -v ON_ERROR_STOP=1 "$PSQL_DATABASE_URL"
 ```
 
 The tables live in the `eke_dev` schema. For example, inspect which chunks the Engineering user can read in the demo:
@@ -225,12 +225,12 @@ The view illustrates tenant, project, and department filtering. It does not repl
 
 ### Large generated data
 
-For load testing and for tests with many users, [`database/mock_data/generate.py`](database/mock_data/generate.py) builds a larger synthetic dataset with the same tables. It uses only the standard library. The output is deterministic for a given `--seed`, and generation fails if any expected evidence breaks the access rule used by `authorized_chunks`.
+For load testing and for tests with many users, [`EKE-Infra/mock_data/generate.py`](EKE-Infra/mock_data/generate.py) builds a larger synthetic dataset with the same tables. It uses only the standard library. The output is deterministic for a given `--seed`, and generation fails if any expected evidence breaks the access rule used by `authorized_chunks`.
 
 ```bash
-python database/mock_data/generate.py --scale large        # small | medium | large | xlarge
+python EKE-Infra/mock_data/generate.py --scale large        # small | medium | large | xlarge
 docker compose run --rm migrate
-psql -X -v ON_ERROR_STOP=1 "$PSQL_DATABASE_URL" -f database/mock_data/generated/large/load.sql
+psql -X -v ON_ERROR_STOP=1 "$PSQL_DATABASE_URL" -f EKE-Infra/mock_data/generated/large/load.sql
 ```
 
 | Scale | Orgs | Users | Documents | Eval cases | Experiment results |
@@ -240,7 +240,7 @@ psql -X -v ON_ERROR_STOP=1 "$PSQL_DATABASE_URL" -f database/mock_data/generated/
 | large | 10 | 10,000 | 25,000 (~52k chunks) | 10,000 | 80,000 |
 | xlarge | 20 | 100,000 | 100,000 | 40,000 | 320,000 |
 
-Override any size with `--orgs`, `--users-per-org`, `--docs-per-org`, `--cases-per-org`, or `--runs-per-config`. Output goes to `database/mock_data/generated/<scale>/` (git-ignored):
+Override any size with `--orgs`, `--users-per-org`, `--docs-per-org`, `--cases-per-org`, or `--runs-per-config`. Output goes to `EKE-Infra/mock_data/generated/<scale>/` (git-ignored):
 
 - `fixture.json` has the same records as `demo.json`, but `evaluation_datasets` and `experiments` are lists, and each experiment has a `runs` list. Each case also carries `case_type` (`authorized`, `denied`, `cross_tenant`, or `compound`) and `target_chunk_ids`, the chunks that answer the question whether or not the user may read them.
 - `load.sql` uses `COPY` and replaces all rows whose IDs start with `gen-`, so it can be loaded next to the demo fixture and reloaded safely.
