@@ -42,8 +42,8 @@ def authenticate(request: Request, credentials: HTTPAuthorizationCredentials | N
         raise HTTPException(status_code=401, detail="invalid or expired token", headers={"WWW-Authenticate": "Bearer"}) from exc
     token_hash = hashlib.sha256(claims["jti"].encode()).hexdigest()
     with engine.connect() as connection:
-        account = connection.execute(text("""SELECT a.id, a.email, a.display_name, a.demo_user_id
-            FROM eke_demo.demo_sessions s JOIN eke_demo.demo_accounts a ON a.id = s.account_id
+        account = connection.execute(text("""SELECT a.id, a.email, a.display_name, a.user_id
+            FROM eke_dev.account_sessions s JOIN eke_dev.accounts a ON a.id = s.account_id
             WHERE s.token_hash = :token_hash AND s.account_id = :account_id AND s.expires_at > now()"""),
             {"token_hash": token_hash, "account_id": claims["sub"]}).mappings().first()
     if account is None:

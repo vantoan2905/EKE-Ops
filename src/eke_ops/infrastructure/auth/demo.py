@@ -11,12 +11,12 @@ from eke_ops.modules.identity.policy import Principal
 def get_demo_principal(request: Request) -> Principal:
     if not settings.enable_demo_auth:
         raise HTTPException(status_code=503, detail="authentication is not configured")
-    user_id = request.state.account.get("demo_user_id")
+    user_id = request.state.account.get("user_id")
     if not user_id:
         raise HTTPException(status_code=403, detail="account has no document identity")
     with engine.connect() as connection:
         user = connection.execute(
-            text("SELECT * FROM eke_demo.users WHERE id = :user_id"),
+            text("SELECT * FROM eke_dev.users WHERE id = :user_id"),
             {"user_id": user_id},
         ).mappings().first()
     if user is None:

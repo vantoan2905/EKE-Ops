@@ -13,7 +13,7 @@ def record_decision(
     with engine.begin() as connection:
         connection.execute(
             text("""
-                INSERT INTO eke_demo.audit_events
+                INSERT INTO eke_dev.audit_events
                     (user_id, organization_id, action, resource_type, resource_id, allowed, reason)
                 VALUES (:user_id, :organization_id, :action, :resource_type, :resource_id, :allowed, :reason)
             """),

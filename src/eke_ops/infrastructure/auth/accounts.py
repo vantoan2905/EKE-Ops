@@ -70,10 +70,10 @@ def forgot_password(body: ForgotPassword) -> dict:
     token = secrets.token_urlsafe(32)
     token_hash = hashlib.sha256(token.encode()).hexdigest()
     with engine.begin() as connection:
-        account_id = connection.execute(text("SELECT id FROM eke_demo.demo_accounts WHERE email = :email"),
+        account_id = connection.execute(text("SELECT id FROM eke_dev.accounts WHERE email = :email"),
                                         {"email": email}).scalar_one_or_none()
         if account_id:
-            connection.execute(text("""INSERT INTO eke_demo.password_reset_tokens (token_hash, account_id, expires_at)
+            connection.execute(text("""INSERT INTO eke_dev.password_reset_tokens (token_hash, account_id, expires_at)
                 VALUES (:token_hash, :account_id, now() + interval '15 minutes')
                 ON CONFLICT (account_id) DO UPDATE SET token_hash = EXCLUDED.token_hash, expires_at = EXCLUDED.expires_at"""),
                 {"token_hash": token_hash, "account_id": account_id})
@@ -88,14 +88,14 @@ def reset_password(body: ResetPassword) -> dict:
     token_hash = hashlib.sha256(body.token.encode()).hexdigest()
     encoded = password_hash(body.password, secrets.token_hex(16))
     with engine.begin() as connection:
-        account_id = connection.execute(text("""DELETE FROM eke_demo.password_reset_tokens
+        account_id = connection.execute(text("""DELETE FROM eke_dev.password_reset_tokens
             WHERE token_hash = :token_hash AND expires_at > now() RETURNING account_id"""),
             {"token_hash": token_hash}).scalar_one_or_none()
         if account_id is None:
             raise HTTPException(status_code=400, detail="invalid or expired reset link")
-        connection.execute(text("UPDATE eke_demo.demo_accounts SET password_hash = :password WHERE id = :id"),
+        connection.execute(text("UPDATE eke_dev.accounts SET password_hash = :password WHERE id = :id"),
                            {"password": encoded, "id": account_id})
-        connection.execute(text("DELETE FROM eke_demo.demo_sessions WHERE account_id = :id"), {"id": account_id})
+        connection.execute(text("DELETE FROM eke_dev.account_sessions WHERE account_id = :id"), {"id": account_id})
     return {"detail": "password updated"}
 
 
@@ -109,7 +109,7 @@ def register(body: Registration) -> dict:
                "password_hash": password_hash(body.password, secrets.token_hex(16))}
     try:
         with engine.begin() as connection:
-            connection.execute(text("""INSERT INTO eke_demo.demo_accounts
+            connection.execute(text("""INSERT INTO eke_dev.accounts
                 (id, email, display_name, password_hash)
                 VALUES (:id, :email, :display_name, :password_hash)"""), account)
     except IntegrityError as exc:
@@ -123,7 +123,7 @@ def login(body: Credentials) -> dict:
     key = signing_key()
     email = normalize_email(body.email)
     with engine.begin() as connection:
-        account = connection.execute(text("SELECT * FROM eke_demo.demo_accounts WHERE email = :email"),
+        account = connection.execute(text("SELECT * FROM eke_dev.accounts WHERE email = :email"),
                                      {"email": email}).mappings().first()
         stored = account["password_hash"] if account else password_hash("invalid-password", "00" * 16)
         salt = stored.split("$", 1)[0]
@@ -133,7 +133,7 @@ def login(body: Credentials) -> dict:
         now = datetime.now(timezone.utc)
         expires_at = now + timedelta(hours=8)
         token = jwt.encode({"sub": account["id"], "jti": jti, "iat": now, "exp": expires_at}, key, algorithm="HS256")
-        connection.execute(text("""INSERT INTO eke_demo.demo_sessions (token_hash, account_id, expires_at)
+        connection.execute(text("""INSERT INTO eke_dev.account_sessions (token_hash, account_id, expires_at)
             VALUES (:token_hash, :account_id, :expires_at)"""),
             {"token_hash": hashlib.sha256(jti.encode()).hexdigest(), "account_id": account["id"], "expires_at": expires_at})
     return {"access_token": token, "token_type": "bearer", "expires_in": 28800,
@@ -148,5 +148,5 @@ def me(request: Request) -> dict:
 @router.post("/logout", status_code=204, dependencies=[Depends(demo_enabled)])
 def logout(request: Request) -> None:
     with engine.begin() as connection:
-        connection.execute(text("DELETE FROM eke_demo.demo_sessions WHERE token_hash = :token_hash"),
+        connection.execute(text("DELETE FROM eke_dev.account_sessions WHERE token_hash = :token_hash"),
                            {"token_hash": request.state.token_hash})

@@ -91,7 +91,7 @@ def document_summary(principal: Principal, document: dict) -> dict:
 @authorize("document:read")
 def document_chunks(principal: Principal, document: dict, connection) -> list[dict]:
     return [dict(chunk) for chunk in connection.execute(
-        text("SELECT id, text FROM eke_demo.document_chunks WHERE document_id = :document_id ORDER BY id"),
+        text("SELECT id, text FROM eke_dev.document_chunks WHERE document_id = :document_id ORDER BY id"),
         {"document_id": document["id"]},
     ).mappings().all()]
 
@@ -117,8 +117,8 @@ def list_documents(principal: PrincipalDep) -> list[dict]:
             text("""
                 SELECT d.id, d.title, d.version, d.classification, d.organization_id,
                        d.departments, d.projects, w.organization_id AS workspace_organization_id
-                FROM eke_demo.documents AS d
-                JOIN eke_demo.workspaces AS w ON w.id = d.workspace_id
+                FROM eke_dev.documents AS d
+                JOIN eke_dev.workspaces AS w ON w.id = d.workspace_id
                 WHERE d.organization_id = :organization_id
                 ORDER BY d.id
             """),
@@ -141,8 +141,8 @@ def read_document(document_id: str, principal: PrincipalDep) -> dict:
             text("""
                 SELECT d.id, d.title, d.version, d.classification, d.organization_id,
                        d.departments, d.projects, w.organization_id AS workspace_organization_id
-                FROM eke_demo.documents AS d
-                JOIN eke_demo.workspaces AS w ON w.id = d.workspace_id
+                FROM eke_dev.documents AS d
+                JOIN eke_dev.workspaces AS w ON w.id = d.workspace_id
                 WHERE d.id = :document_id
             """),
             {"document_id": document_id},

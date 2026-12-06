@@ -1,7 +1,7 @@
 """Generate a large, deterministic synthetic fixture for load, authorization, and evaluation tests.
 
 The output uses the same tables as ``schema.sql`` and the same access rule as the
-``eke_demo.authorized_chunks`` view: a user can read a document when both belong to the
+``eke_dev.authorized_chunks`` view: a user can read a document when both belong to the
 same organization, and each non-empty ``projects``/``departments`` list on the document
 overlaps the user's list. Evaluation ground truth is computed with that rule, so
 ``authorized_relevant_chunk_ids`` is correct for every case.
@@ -127,7 +127,7 @@ class Org:
 
 
 def can_read(user: dict, doc: dict) -> bool:
-    """Mirror of the eke_demo.authorized_chunks view."""
+    """Mirror of the eke_dev.authorized_chunks view."""
     if user["organization_id"] != doc["organization_id"]:
         return False
     if doc["projects"] and not set(doc["projects"]) & set(user["projects"]):
@@ -614,15 +614,15 @@ def write_sql(fx: dict, path: Path) -> dict[str, int]:
         f.write("BEGIN;\n")
         for t in reversed(TABLE_ORDER):
             key = "run_id" if t == "experiment_results" else "id"
-            f.write(f"DELETE FROM eke_demo.{t} WHERE {key} LIKE 'gen-%';\n")
+            f.write(f"DELETE FROM eke_dev.{t} WHERE {key} LIKE 'gen-%';\n")
         for t in TABLE_ORDER:
             cols, rows = tables[t]
             counts[t] = len(rows)
-            f.write(f"COPY eke_demo.{t} ({', '.join(cols)}) FROM stdin;\n")
+            f.write(f"COPY eke_dev.{t} ({', '.join(cols)}) FROM stdin;\n")
             for row in rows:
                 f.write("\t".join(copy_value(v) for v in row) + "\n")
             f.write("\\.\n")
-        f.write("ANALYZE eke_demo.users; ANALYZE eke_demo.documents; ANALYZE eke_demo.document_chunks;\n")
+        f.write("ANALYZE eke_dev.users; ANALYZE eke_dev.documents; ANALYZE eke_dev.document_chunks;\n")
         f.write("COMMIT;\n")
     return counts
 

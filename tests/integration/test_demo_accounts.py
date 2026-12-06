@@ -57,14 +57,14 @@ def test_registration_login_and_revocation(client):
         assert api.get("/auth/me", headers=headers).json()["email"] == email
         assert api.get("/documents", headers={**headers, "X-Demo-User": "user-fin"}).status_code == 403
         with engine.connect() as connection:
-            stored = connection.execute(text("SELECT password_hash FROM eke_demo.demo_accounts WHERE email = :email"), {"email": email}).scalar_one()
+            stored = connection.execute(text("SELECT password_hash FROM eke_dev.accounts WHERE email = :email"), {"email": email}).scalar_one()
             assert password not in stored
-            assert connection.execute(text("SELECT count(*) FROM eke_demo.demo_sessions WHERE token_hash = :token"), {"token": token}).scalar_one() == 0
+            assert connection.execute(text("SELECT count(*) FROM eke_dev.account_sessions WHERE token_hash = :token"), {"token": token}).scalar_one() == 0
         assert api.post("/auth/logout", headers=headers).status_code == 204
         assert api.get("/auth/me", headers=headers).status_code == 401
     finally:
         with engine.begin() as connection:
-            connection.execute(text("DELETE FROM eke_demo.demo_accounts WHERE email = :email"), {"email": email})
+            connection.execute(text("DELETE FROM eke_dev.accounts WHERE email = :email"), {"email": email})
 
 
 def test_demo_auth_can_be_disabled(client, monkeypatch):
@@ -97,25 +97,25 @@ def test_document_identity_is_server_assigned(client):
     try:
         assert api.post("/auth/register", json={"email": email, "password": "demo-password", "display_name": "Test"}).status_code == 201
         with engine.begin() as connection:
-            connection.execute(text("INSERT INTO eke_demo.organizations(id, name) VALUES (:id, 'Test')"), {"id": org})
-            connection.execute(text("INSERT INTO eke_demo.users(id, organization_id, name, role) VALUES (:id, :org, 'Test', 'Employee')"), {"id": user, "org": org})
-            connection.execute(text("INSERT INTO eke_demo.workspaces(id, organization_id, name) VALUES (:id, :org, 'Test')"), {"id": workspace, "org": org})
-            connection.execute(text("""INSERT INTO eke_demo.documents(id, organization_id, workspace_id, title, version, owner_user_id, classification)
+            connection.execute(text("INSERT INTO eke_dev.organizations(id, name) VALUES (:id, 'Test')"), {"id": org})
+            connection.execute(text("INSERT INTO eke_dev.users(id, organization_id, name, role) VALUES (:id, :org, 'Test', 'Employee')"), {"id": user, "org": org})
+            connection.execute(text("INSERT INTO eke_dev.workspaces(id, organization_id, name) VALUES (:id, :org, 'Test')"), {"id": workspace, "org": org})
+            connection.execute(text("""INSERT INTO eke_dev.documents(id, organization_id, workspace_id, title, version, owner_user_id, classification)
                 VALUES (:id, :org, :workspace, 'Test document', 1, :user, 'internal')"""),
                 {"id": document, "org": org, "workspace": workspace, "user": user})
-            connection.execute(text("UPDATE eke_demo.demo_accounts SET demo_user_id = :user WHERE email = :email"), {"user": user, "email": email})
+            connection.execute(text("UPDATE eke_dev.accounts SET user_id = :user WHERE email = :email"), {"user": user, "email": email})
         token = api.post("/auth/login", json={"email": email, "password": "demo-password"}).json()["access_token"]
         response = api.get(f"/documents/{document}", headers={"Authorization": f"Bearer {token}", "X-Demo-User": "someone-else"})
         assert response.status_code == 200
         assert response.json()["id"] == document
     finally:
         with engine.begin() as connection:
-            connection.execute(text("DELETE FROM eke_demo.audit_events WHERE user_id = :user"), {"user": user})
-            connection.execute(text("DELETE FROM eke_demo.demo_accounts WHERE email = :email"), {"email": email})
-            connection.execute(text("DELETE FROM eke_demo.documents WHERE id = :id"), {"id": document})
-            connection.execute(text("DELETE FROM eke_demo.workspaces WHERE id = :id"), {"id": workspace})
-            connection.execute(text("DELETE FROM eke_demo.users WHERE id = :id"), {"id": user})
-            connection.execute(text("DELETE FROM eke_demo.organizations WHERE id = :id"), {"id": org})
+            connection.execute(text("DELETE FROM eke_dev.audit_events WHERE user_id = :user"), {"user": user})
+            connection.execute(text("DELETE FROM eke_dev.accounts WHERE email = :email"), {"email": email})
+            connection.execute(text("DELETE FROM eke_dev.documents WHERE id = :id"), {"id": document})
+            connection.execute(text("DELETE FROM eke_dev.workspaces WHERE id = :id"), {"id": workspace})
+            connection.execute(text("DELETE FROM eke_dev.users WHERE id = :id"), {"id": user})
+            connection.execute(text("DELETE FROM eke_dev.organizations WHERE id = :id"), {"id": org})
 
 
 def test_demo_password_reset_is_one_time_and_revokes_sessions(client, caplog):
@@ -138,7 +138,7 @@ def test_demo_password_reset_is_one_time_and_revokes_sessions(client, caplog):
         assert api.post("/auth/login", json={"email": email, "password": "new-password"}).status_code == 200
     finally:
         with engine.begin() as connection:
-            connection.execute(text("DELETE FROM eke_demo.demo_accounts WHERE email = :email"), {"email": email})
+            connection.execute(text("DELETE FROM eke_dev.accounts WHERE email = :email"), {"email": email})
 
 
 def test_demo_reset_is_explicitly_disabled(client, monkeypatch):
@@ -159,9 +159,9 @@ def test_reset_link_expires_and_is_replaced_by_new_request(client, caplog):
         assert len(tokens) == 2
         assert api.post("/auth/reset-password", json={"token": tokens[0], "password": "new-password"}).status_code == 400
         with engine.begin() as connection:
-            connection.execute(text("UPDATE eke_demo.password_reset_tokens SET expires_at = now() - interval '1 second' WHERE token_hash = :token"),
+            connection.execute(text("UPDATE eke_dev.password_reset_tokens SET expires_at = now() - interval '1 second' WHERE token_hash = :token"),
                                {"token": hashlib.sha256(tokens[1].encode()).hexdigest()})
         assert api.post("/auth/reset-password", json={"token": tokens[1], "password": "new-password"}).status_code == 400
     finally:
         with engine.begin() as connection:
-            connection.execute(text("DELETE FROM eke_demo.demo_accounts WHERE email = :email"), {"email": email})
+            connection.execute(text("DELETE FROM eke_dev.accounts WHERE email = :email"), {"email": email})

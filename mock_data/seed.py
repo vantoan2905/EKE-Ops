@@ -24,7 +24,7 @@ def upsert(table: str, row: dict[str, object], key: tuple[str, ...] = ("id",)) -
         f"{column} = EXCLUDED.{column}" for column in columns if column not in key
     )
     return (
-        f"INSERT INTO eke_demo.{table} ({', '.join(columns)}) VALUES ({values}) "
+        f"INSERT INTO eke_dev.{table} ({', '.join(columns)}) VALUES ({values}) "
         f"ON CONFLICT ({', '.join(key)}) DO UPDATE SET {assignments};"
     )
 

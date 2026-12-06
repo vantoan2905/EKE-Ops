@@ -2,7 +2,7 @@ services:
   api:
     build: .
     environment:
-      DATABASE_URL: postgresql+psycopg://eke_ops:eke_ops@postgres:5432/eke_ops
+      DATABASE_URL: postgresql+psycopg://eke_ops:eke_ops@postgres:5432/eke_ops_dev
       ENABLE_DEMO_AUTH: "true"
       ENABLE_DEMO_PASSWORD_RESET: "true"
       DEMO_RESET_URL: ${DEMO_RESET_URL:-http://127.0.0.1:5173/}
@@ -10,6 +10,21 @@ services:
     command: ["sh", "-c", "alembic upgrade head && exec uvicorn eke_ops.api.app:app --host 0.0.0.0 --port 8000"]
     ports:
       - "127.0.0.1:8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
+
+  db-init:
+    image: postgres:17
+    environment:
+      PGHOST: postgres
+      PGUSER: eke_ops
+      PGPASSWORD: eke_ops
+    volumes:
+      - ./docker/init-dev-db.sh:/init-dev-db.sh:ro
+    entrypoint: ["sh", "/init-dev-db.sh"]
     depends_on:
       postgres:
         condition: service_healthy
@@ -24,7 +39,7 @@ services:
   postgres:
     image: postgres:17
     environment:
-      POSTGRES_DB: eke_ops
+      POSTGRES_DB: eke_ops_dev
       POSTGRES_USER: eke_ops
       POSTGRES_PASSWORD: eke_ops
     ports:
@@ -32,7 +47,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U eke_ops -d eke_ops"]
+      test: ["CMD-SHELL", "pg_isready -U eke_ops -d postgres"]
       interval: 5s
       timeout: 3s
       retries: 10
