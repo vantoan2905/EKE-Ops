@@ -12,7 +12,7 @@ EKE Ops is being split into separate projects. The frontend, backend, and OCR pr
 | --- | --- |
 | Frontend | [EKE-UI](https://github.com/vantoan2905/EKE-UI) |
 | Backend | [EKE-Server](https://github.com/vantoan2905/EKE-Server) |
-| Database | [EKE-Infra](https://github.com/vantoan2905/EKE-DB) |
+| Database | [EKE-Infra](https://github.com/vantoan2905/EKE-Infra) |
 | OCR core | [EKE-Core](https://github.com/vantoan2905/EKE-Core) |
 | Local OCR library | [EKE-Lib-local](https://github.com/vantoan2905/EKE-Lib-local) |
 | OCR SDK | [EKE-Skd](https://github.com/vantoan2905/EKE-Skd) |
@@ -37,7 +37,7 @@ This repository coordinates eight Git submodules. Each submodule has its own sou
 | --- | --- | --- |
 | `frontend` | [EKE-UI](https://github.com/vantoan2905/EKE-UI) | React demo with authentication, work views, and OCR workspace |
 | `backend` | [EKE-Server](https://github.com/vantoan2905/EKE-Server) | FastAPI, demo authentication, and authorization |
-| `database` | [EKE-Infra](https://github.com/vantoan2905/EKE-DB) | Independent PostgreSQL service and development initialization |
+| `database` | [EKE-Infra](https://github.com/vantoan2905/EKE-Infra) | Independent PostgreSQL service and development initialization |
 | `ocr_core` | [EKE-Core](https://github.com/vantoan2905/EKE-Core) | Placeholder documentation |
 | `ocr_local_lib` | [EKE-Lib-local](https://github.com/vantoan2905/EKE-Lib-local) | Placeholder documentation |
 | `ocr_api_lib` | [EKE-Lib-APIs](https://github.com/vantoan2905/EKE-Lib-APIs) | Placeholder documentation |

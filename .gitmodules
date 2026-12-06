@@ -28,5 +28,5 @@
 	branch = dev
 [submodule "database"]
 	path = database
-	url = https://github.com/vantoan2905/EKE-DB.git
+	url = https://github.com/vantoan2905/EKE-Infra.git
 	branch = dev
