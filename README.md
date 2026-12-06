@@ -67,7 +67,29 @@ npm run dev
 
 Open [http://127.0.0.1:5173](http://127.0.0.1:5173), or the address printed by Vite. Register a demo account with an email, then choose a display name and role. You can explore the chat, role-based sample dashboard, and work management views, including sample approval requests.
 
-The UI runs without the API or database. It uses fictional data and prepared chat responses; document management is a placeholder. Demo account and workspace data are stored in the browser, and passwords are not verified or saved. Do not use real credentials or sensitive data. See the [frontend README](frontend/README.md) for details and test commands.
+The UI runs without the API or database. It uses fictional data and prepared chat responses; document management is a placeholder. The UI's demo account and workspace data are stored in the browser, and its passwords are not verified or saved. The separate login API below is not yet connected to the UI. See the [frontend README](frontend/README.md) for details and test commands.
+
+## Run the full stack with Docker Compose
+
+With Docker and the Compose plugin installed, run from the repository root:
+
+```bash
+docker compose up --build -d
+```
+
+Open the UI at [http://127.0.0.1:5173](http://127.0.0.1:5173) and the API documentation at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs). Compose starts PostgreSQL and applies migrations before starting the API. PostgreSQL is exposed on localhost port 5433 by default; set `POSTGRES_PORT` to change it. Data persists in the `postgres_data` volume. To stop the services, run `docker compose down`.
+
+The UI is still a standalone demo, even when started alongside the API. To load the document fixtures for the API, run:
+
+```bash
+docker compose exec -T api python mock_data/seed.py | docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U eke_ops -d eke_ops
+```
+
+## Demo login API
+
+With demo authentication enabled, `POST /auth/register` accepts `email`, `password` (at least eight characters), and `display_name`. `POST /auth/login` accepts the email and password and returns an eight-hour bearer token. Use it with `GET /auth/me`; `POST /auth/logout` revokes it. These endpoints are available in Swagger. Emails are normalized, passwords are stored as salted PBKDF2 hashes, and only token hashes are stored in PostgreSQL.
+
+This local demo has no email verification or production identity provider. Its bearer sessions are separate from the existing `X-Demo-User` document authorization and do not grant document access. Do not use real credentials. Compose enables demo authentication; outside Compose set `ENABLE_DEMO_AUTH=true` explicitly.
 
 ## Run the Phase 0 API locally
 
@@ -105,7 +127,7 @@ The Finance user receives the budget document, while the Engineering user gets a
 `DATABASE_URL` uses SQLAlchemy's `postgresql+psycopg://` form. To load the synthetic demo fixture into the migrated database, use a libpq URL for `psql`:
 
 ```bash
-export PSQL_DATABASE_URL=postgresql://eke_ops:eke_ops@localhost:5432/eke_ops
+export PSQL_DATABASE_URL=postgresql://eke_ops:eke_ops@localhost:5433/eke_ops
 uv run python mock_data/seed.py | psql -X -v ON_ERROR_STOP=1 "$PSQL_DATABASE_URL"
 psql -X "$PSQL_DATABASE_URL" -c 'SELECT count(*) FROM eke_demo.document_chunks;'
 ```
