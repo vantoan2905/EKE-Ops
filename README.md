@@ -4,6 +4,21 @@
 
 > **Project status:** Phase 1 in progress. The API supports demo-only identity and permission-aware document reads with audit records. A standalone UI demo is available; production authentication, retrieval, evaluation, and a backend-connected dashboard are still planned.
 
+## Project repositories
+
+EKE Ops is being split into separate projects. The current `master` branch retains the original repository layout; the [dev branch](https://github.com/vantoan2905/EKE-Ops/tree/dev) contains the new submodule setup and combined Docker configuration.
+
+| Project | Repository |
+| --- | --- |
+| Frontend | [EKE-UI](https://github.com/vantoan2905/EKE-UI) |
+| Backend | [EKE-Server](https://github.com/vantoan2905/EKE-Server) |
+| OCR core | [EKE-Core](https://github.com/vantoan2905/EKE-Core) |
+| Local OCR library | [EKE-Lib-local](https://github.com/vantoan2905/EKE-Lib-local) |
+| OCR SDK | [EKE-Skd](https://github.com/vantoan2905/EKE-Skd) |
+| OCR API library | [EKE-Lib-APIs](https://github.com/vantoan2905/EKE-Lib-APIs) |
+
+Each project uses `master` as its stable branch and `dev` for integration and testing. The OCR repositories currently contain placeholder documentation.
+
 ## What the project aims to do
 
 - [ ] Ingest and version enterprise documents with tenant, owner, and classification metadata.
