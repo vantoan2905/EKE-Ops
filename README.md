@@ -138,6 +138,8 @@ Login accounts are stored in `eke_dev.accounts`, and their sessions are stored i
 
 ## Demo login API
 
+The versioned backend API is available under `/api/v1`, for example `POST /api/v1/auth/login` and `GET /api/v1/documents`. Existing unversioned endpoints remain available for the current frontend and older clients. Swagger documents the versioned routes.
+
 With demo authentication enabled, `POST /auth/register` accepts `email`, `password` (at least eight characters), and `display_name`. `POST /auth/login` accepts the email and password and returns an eight-hour signed JWT bearer token. Use it with `GET /auth/me`; `POST /auth/logout` revokes it. These endpoints are available in Swagger. Emails are normalized, passwords are stored as salted PBKDF2 hashes, and session identifiers are stored as hashes in PostgreSQL. Existing opaque tokens are no longer accepted.
 
 API endpoints require a valid JWT by default. Mark exceptions with `@public`, placed below the FastAPI route decorator:
