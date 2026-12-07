@@ -1,32 +1,32 @@
 [submodule "frontend"]
-	path = frontend
+	path = EKE-UI
 	url = https://github.com/vantoan2905/EKE-UI.git
 	branch = dev
 [submodule "backend"]
-	path = backend
+	path = EKE-Server
 	url = https://github.com/vantoan2905/EKE-Server.git
 	branch = dev
 [submodule "ocr_core"]
-	path = ocr_core
+	path = EKE-Core
 	url = https://github.com/vantoan2905/EKE-Core.git
 	branch = dev
 [submodule "ocr_local_lib"]
-	path = ocr_local_lib
+	path = EKE-Lib-local
 	url = https://github.com/vantoan2905/EKE-Lib-local.git
 	branch = dev
 [submodule "ocr_skd"]
-	path = ocr_skd
+	path = EKE-Skd
 	url = https://github.com/vantoan2905/EKE-Skd.git
 	branch = dev
 [submodule "ocr_api_lib"]
-	path = ocr_api_lib
+	path = EKE-Lib-APIs
 	url = https://github.com/vantoan2905/EKE-Lib-APIs.git
 	branch = dev
 [submodule "mcp_server"]
-	path = mcp_server
+	path = EKE-MCP-Server
 	url = https://github.com/vantoan2905/EKE-MCP-Server.git
 	branch = dev
 [submodule "database"]
-	path = database
+	path = EKE-Infra
 	url = https://github.com/vantoan2905/EKE-Infra.git
 	branch = dev
