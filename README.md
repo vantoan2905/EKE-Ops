@@ -19,7 +19,7 @@ EKE Ops is being split into separate projects. The frontend, backend, OCR, and M
 | OCR API library | [EKE-Lib-APIs](https://github.com/vantoan2905/EKE-Lib-APIs) |
 | MCP server | [EKE-MCP-Server](https://github.com/vantoan2905/EKE-MCP-Server) |
 
-Each project uses `master` as its stable branch and `dev` for integration and testing. The OCR and MCP repositories currently contain placeholder documentation.
+Each project uses `master` as its stable branch and `dev` for integration and testing. The OCR core, OCR API library and MCP server remain placeholders; EKE-Skd provides an OCR SDK.
 
 ## What the project aims to do
 
@@ -41,7 +41,7 @@ This repository coordinates eight Git submodules. Each submodule has its own sou
 | `EKE-Core` | [EKE-Core](https://github.com/vantoan2905/EKE-Core) | Placeholder documentation |
 | `EKE-Lib-local` | [EKE-Lib-local](https://github.com/vantoan2905/EKE-Lib-local) | Placeholder documentation |
 | `EKE-Lib-APIs` | [EKE-Lib-APIs](https://github.com/vantoan2905/EKE-Lib-APIs) | Placeholder documentation |
-| `EKE-Skd` | [EKE-Skd](https://github.com/vantoan2905/EKE-Skd) | Placeholder documentation |
+| `EKE-Skd` | [EKE-Skd](https://github.com/vantoan2905/EKE-Skd) | Python OCR SDK for applications and MCP tools |
 | `EKE-MCP-Server` | [EKE-MCP-Server](https://github.com/vantoan2905/EKE-MCP-Server) | Placeholder documentation; server not implemented |
 
 The OCR workspace supports local document preview and manual Markdown editing; OCR recognition is not connected. The frontend and backend initial commits are snapshots; earlier history remains in this repository.
